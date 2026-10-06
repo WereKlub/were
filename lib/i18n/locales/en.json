@@ -290,10 +290,6 @@
     "proceedToCheckout": "Proceed to checkout",
     "backToCart": "Back to cart"
   },
-  "eventMobileTicketBar": {
-    "label": "Tickets from {price} F CFA",
-    "cta": "Get tickets"
-  },
   "cartItemCard": {
     "noImage": "No image"
   },

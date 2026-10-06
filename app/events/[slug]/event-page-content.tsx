@@ -6,10 +6,6 @@ import Header from "@/components/landing/header";
 import Footer from "@/components/landing/footer";
 import { Separator } from "@/components/ui/separator";
 import { EventShareButton } from "@/components/event/event-share-button";
-import {
-  EventMobileTicketBar,
-  getCheapestTicketPrice,
-} from "@/components/event/event-mobile-ticket-bar";
 import { YangoButton } from "@/components/event/YangoButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { t } from "@/lib/i18n/translations";
@@ -252,15 +248,6 @@ export default function EventPageContent({ event }: EventPageContentProps) {
   const hasDefinedBundles = (event.bundles?.length ?? 0) > 0;
   const hasAnyDefinedItems = hasDefinedTickets || hasDefinedBundles;
   const isPastEvent = isEventPast(event.date);
-  const cheapestTicketPrice = getCheapestTicketPrice(
-    event.ticketTypes,
-    event.bundles,
-  );
-  const showMobileTicketBar =
-    !isPastEvent &&
-    globallyTicketsOnSale &&
-    hasAnyDefinedItems &&
-    cheapestTicketPrice != null;
 
   return (
     <AppPageShell>
@@ -276,7 +263,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
       />
 
       <PageContentBelowIntro className="border-t-0">
-        <AppPageContainer className="pb-24 pt-2 md:pb-20 md:pt-4">
+        <AppPageContainer className="pb-20 pt-2 md:pt-4">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-5 lg:gap-12">
             <div className="relative h-[min(85vh,44rem)] w-full overflow-hidden rounded-md border border-border/50 bg-muted shadow-lg lg:col-span-2 lg:h-[min(38rem,calc(100svh-8rem))]">
               <Image
@@ -796,10 +783,6 @@ export default function EventPageContent({ event }: EventPageContentProps) {
           </div>
         </AppPageContainer>
       </PageContentBelowIntro>
-      <EventMobileTicketBar
-        visible={showMobileTicketBar}
-        cheapestPrice={cheapestTicketPrice}
-      />
       <Footer />
     </AppPageShell>
   );

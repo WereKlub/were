@@ -290,10 +290,6 @@
     "proceedToCheckout": "Procéder au paiement",
     "backToCart": "Retour au panier"
   },
-  "eventMobileTicketBar": {
-    "label": "Billets à partir de {price} F CFA",
-    "cta": "Voir les billets"
-  },
   "cartItemCard": {
     "noImage": "Aucune image"
   },
