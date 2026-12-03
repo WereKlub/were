@@ -365,6 +365,21 @@ export default function CustomersPanel({
                           {c.customer_email}
                           {c.customer_phone ? ` · ${c.customer_phone}` : ""}
                         </div>
+                        {/* Columns hidden on small screens, shown inline instead. */}
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground md:hidden">
+                          <span className="sm:hidden">
+                            Guest invites:{" "}
+                            <span className="tabular-nums text-foreground">
+                              {c.guest_invites}
+                            </span>
+                          </span>
+                          <span>
+                            Last paid:{" "}
+                            <span className="text-foreground">
+                              {formatDate(c.last_paid_at)}
+                            </span>
+                          </span>
+                        </div>
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {c.paid_orders}

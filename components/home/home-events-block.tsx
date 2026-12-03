@@ -4,6 +4,7 @@ import { useTranslation } from "@/lib/contexts/TranslationContext";
 import { t } from "@/lib/i18n/translations";
 import { SectionHeader } from "@/components/landing/section-header";
 import { EventStackList } from "@/components/event/event-stack-list";
+import { eventCardLabels } from "@/components/event/event-card-labels";
 import type { WereEventCard } from "@/components/event/were-event-card";
 import { PageEmptyState } from "@/components/layout/page-empty-state";
 
@@ -28,6 +29,7 @@ export function HomeEventsBlock({
 
   const reserveLabel = t(currentLanguage, "eventsPage.reserve");
   const galleryLabel = t(currentLanguage, "eventsPage.viewGallery");
+  const cardLabels = eventCardLabels(currentLanguage);
 
   return (
     <section id="events" className="border-t border-border/40 bg-background">
@@ -40,6 +42,7 @@ export function HomeEventsBlock({
             events={upcomingCards}
             reserveLabel={reserveLabel}
             galleryLabel={galleryLabel}
+            labels={cardLabels}
           />
         </div>
       ) : null}
@@ -55,6 +58,7 @@ export function HomeEventsBlock({
             events={pastCards}
             reserveLabel={reserveLabel}
             galleryLabel={galleryLabel}
+            labels={cardLabels}
           />
         </div>
       ) : null}

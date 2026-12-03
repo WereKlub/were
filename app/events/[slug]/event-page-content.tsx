@@ -23,7 +23,14 @@ import { PageIntro } from "@/components/layout/page-intro";
 import { PageContentBelowIntro } from "@/components/layout/page-content-below-intro";
 import { DetailSectionHeader } from "@/components/layout/detail-section-header";
 import { useTicketSales } from "@/components/event/use-ticket-sales";
-import { remainingStock } from "@/lib/utils/ticket-stock";
+import {
+  getSaleState,
+  remainingStock,
+  sortBySaleState,
+  type SaleState,
+} from "@/lib/utils/ticket-stock";
+import { useNow } from "@/components/event/use-now";
+import { MobileBuyBar } from "@/components/event/mobile-buy-bar";
 
 interface TicketTypeData {
   _key: string;
@@ -92,6 +99,14 @@ type EventData = {
   }[];
 };
 
+/** A ticket type or bundle with its live remaining stock and current sale state. */
+type OfferItem = TicketTypeData & {
+  ticketsIncluded?: number;
+  isBundle: boolean;
+  remaining: number | null;
+  state: SaleState;
+};
+
 interface EventPageContentProps {
   event: EventData;
 }
@@ -106,6 +121,53 @@ function isEventPast(isoDate: string | undefined): boolean {
   start.setHours(0, 0, 0, 0);
   return new Date(isoDate).getTime() < start.getTime();
 }
+
+const cleanOfferName = (name: string) =>
+  name.replace(/\s*\(\d+(\s*\w+)?\)$/, "").trim();
+
+const renderOfferDescription = (text: string) => (
+  <div className="text-sm mb-1 space-y-1">
+    {text.split("\n").map((line, index) => {
+      const trimmedLine = line.trim();
+      if (trimmedLine === "") return <br key={index} />;
+      if (trimmedLine.startsWith("⚠️")) {
+        return (
+          <p key={index} className="text-amber-400 font-medium">
+            {trimmedLine}
+          </p>
+        );
+      }
+      return (
+        <p key={index} className="text-muted-foreground leading-relaxed">
+          {trimmedLine}
+        </p>
+      );
+    })}
+  </div>
+);
+
+const renderOfferDetails = (text: string) => (
+  <div className="text-xs text-muted-foreground/80 my-2 space-y-1">
+    {text.split("\n").map((line, idx) => {
+      const trimmedLine = line.trim();
+      if (trimmedLine === "") return <br key={idx} />;
+      const match = trimmedLine.match(/^(✅|✔|•|-|\*)\s*(.*)/);
+      if (match && match[2]) {
+        return (
+          <div key={idx} className="flex items-start pl-5">
+            <Check className="mr-1.5 h-3.5 w-3.5 text-green-500 shrink-0 mt-px" />
+            <span className="leading-snug">{match[2]}</span>
+          </div>
+        );
+      }
+      return (
+        <p key={idx} className="leading-snug ml-5">
+          {trimmedLine}
+        </p>
+      );
+    })}
+  </div>
+);
 
 const renderFormattedText = (text: string) => {
   return text.split("\n").map((line, index, array) => {
@@ -174,7 +236,10 @@ const renderFormattedText = (text: string) => {
 
     if (isImportant) {
       return (
-        <p key={index} className="mb-1 font-medium text-red-600 dark:text-red-400">
+        <p
+          key={index}
+          className="mb-1 font-medium text-red-600 dark:text-red-400"
+        >
           {trimmedLine}
         </p>
       );
@@ -267,6 +332,144 @@ export default function EventPageContent({ event }: EventPageContentProps) {
   const hasDefinedBundles = (event.bundles?.length ?? 0) > 0;
   const hasAnyDefinedItems = hasDefinedTickets || hasDefinedBundles;
   const isPastEvent = isEventPast(event.date);
+
+  // Order offers by what can be bought right now, using the same rules as CheckoutButton
+  // (active flag, live remaining stock, sales window).
+  const now = useNow();
+  const toOffers = (
+    items: (TicketTypeData & { ticketsIncluded?: number })[] | undefined,
+    isBundle: boolean,
+  ): OfferItem[] =>
+    sortBySaleState(
+      (items ?? []).map((item) => {
+        const remaining = remainingStock(item.stock, item._key, soldByKey);
+        return {
+          ...item,
+          isBundle,
+          remaining,
+          state: getSaleState(item, remaining, now),
+        };
+      }),
+    );
+  const ticketOffers = toOffers(event.ticketTypes, false);
+  const bundleOffers = toOffers(event.bundles, true);
+  /** Buyable now and wired to a checkout (priceId or payment link), i.e. CheckoutButton shows a buy button. */
+  const canCheckoutNow = (item: OfferItem) =>
+    item.state === "buyable" && Boolean(item.priceId || item.paymentLink);
+  const ticketsBuyable = ticketOffers.some(canCheckoutNow);
+  const bundlesBuyable = bundleOffers.some(canCheckoutNow);
+  const ticketGroup = { kind: "tickets" as const, items: ticketOffers };
+  const bundleGroup = { kind: "bundles" as const, items: bundleOffers };
+  const offerGroups = (
+    bundlesBuyable && !ticketsBuyable
+      ? [bundleGroup, ticketGroup]
+      : [ticketGroup, bundleGroup]
+  ).filter((group) => group.items.length > 0);
+  const featuredOffer =
+    !isPastEvent && globallyTicketsOnSale
+      ? offerGroups.flatMap((group) => group.items).find(canCheckoutNow)
+      : undefined;
+  const currencySuffix = t(
+    currentLanguage,
+    "eventSlugPage.tickets.currencySuffix",
+  );
+
+  const renderOfferCard = (item: OfferItem) => {
+    const remaining = remainingLabel(item);
+    const onSaleNow = globallyTicketsOnSale && canCheckoutNow(item);
+    return (
+      <Card
+        key={item._key}
+        id={`offer-${item._key}`}
+        className={`scroll-mt-24 border-border bg-background shadow-lg rounded-md overflow-hidden flex flex-col transition-opacity ${
+          item.state === "closed" ? "opacity-75" : ""
+        } ${onSaleNow ? "ring-1 ring-green-600/40" : ""}`}
+      >
+        <div className="size-full bg-repeat p-1 bg-size-[20px_20px]">
+          <div className="size-full bg-linear-to-br from-background/95 via-background/85 to-background/70 rounded-md py-2 px-3 flex flex-col grow">
+            <CardContent className="p-0 flex flex-col sm:flex-row justify-between items-stretch sm:items-end gap-4 grow w-full">
+              <div className="grow min-w-0">
+                <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h4 className="text-foreground font-bold text-lg uppercase leading-tight">
+                    {cleanOfferName(item.name)}
+                  </h4>
+                  {onSaleNow ? (
+                    <span className="inline-flex items-center rounded-full border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-green-700 dark:text-green-400">
+                      {t(currentLanguage, "eventSlugPage.tickets.onSaleNow")}
+                    </span>
+                  ) : null}
+                </div>
+                {item.isBundle && item.ticketsIncluded ? (
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t(
+                      currentLanguage,
+                      "eventSlugPage.tickets.ticketsIncluded",
+                      {
+                        count: item.ticketsIncluded,
+                      },
+                    )}
+                  </p>
+                ) : null}
+                {remaining ? (
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide tabular-nums text-amber-600 dark:text-amber-400">
+                    {remaining}
+                  </p>
+                ) : null}
+                {item.description
+                  ? renderOfferDescription(item.description)
+                  : null}
+                {item.details ? renderOfferDetails(item.details) : null}
+              </div>
+              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-52 sm:items-stretch">
+                <p className="flex items-baseline gap-1.5 whitespace-nowrap tabular-nums sm:justify-end">
+                  <span
+                    className={`text-2xl font-bold leading-none ${
+                      item.state === "closed"
+                        ? "text-muted-foreground"
+                        : "text-primary"
+                    }`}
+                  >
+                    {formatPrice(item.price)}
+                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {currencySuffix.trim()}
+                  </span>
+                </p>
+                <CheckoutButton
+                  item={{
+                    id: item._key,
+                    name: item.name,
+                    price: item.price,
+                    isBundle: item.isBundle,
+                    maxPerOrder: item.maxPerOrder,
+                    stock: item.remaining,
+                    paymentLink: item.paymentLink,
+                    active: item.active,
+                    salesStart: item.salesStart,
+                    salesEnd: item.salesEnd,
+                    priceId: item.priceId,
+                    ticketsIncluded: item.isBundle
+                      ? item.ticketsIncluded
+                      : undefined,
+                  }}
+                  eventDetails={{
+                    id: event._id,
+                    title: event.title,
+                    slug: event.slug.current,
+                    dateText: formattedDate,
+                    timeText: formattedTime,
+                    venueName: event.location?.venueName,
+                  }}
+                  globallyTicketsOnSale={globallyTicketsOnSale}
+                  currentLanguage={currentLanguage}
+                />
+              </div>
+            </CardContent>
+          </div>
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <AppPageShell>
@@ -384,306 +587,25 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                       title={t(currentLanguage, "eventSlugPage.tickets.title")}
                     />
                     <div className="mt-2 space-y-6">
-                      {/* List Ticket Types */}
-                      {hasDefinedTickets && (
-                        <div className="space-y-3">
-                          {event.ticketTypes?.map((ticket) => (
-                            <Card
-                              key={ticket._key}
-                              className="border-border bg-background shadow-lg rounded-md overflow-hidden flex flex-col"
-                            >
-                              <div className="size-full bg-repeat p-1 bg-size-[20px_20px]">
-                                <div className="size-full bg-linear-to-br from-background/95 via-background/85 to-background/70 rounded-md pt-1 pb-1 px-3 flex flex-col grow">
-                                  <CardContent className="p-0 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 grow w-full">
-                                    <div className="grow">
-                                      <div className="flex flex-wrap items-baseline mb-3">
-                                        <h4 className="text-foreground font-bold text-lg uppercase leading-tight">
-                                          {ticket.name.replace(
-                                            /\s*\(\d+(\s*\w+)?\)$/,
-                                            "",
-                                          )}
-                                        </h4>
-                                        <span className="mx-2 text-muted-foreground text-lg">
-                                          |
-                                        </span>
-                                        <p className="text-primary font-semibold text-xl whitespace-nowrap">
-                                          {formatPrice(ticket.price)}
-                                          {t(
-                                            currentLanguage,
-                                            "eventSlugPage.tickets.currencySuffix",
-                                          )}
-                                        </p>
-                                      </div>
-                                      {remainingLabel(ticket) && (
-                                        <p className="-mt-2 mb-2 text-xs font-medium uppercase tracking-wide tabular-nums text-amber-600 dark:text-amber-400">
-                                          {remainingLabel(ticket)}
-                                        </p>
-                                      )}
-                                      {ticket.description && (
-                                        <div className="text-sm mb-1 space-y-1">
-                                          {ticket.description
-                                            .split("\n")
-                                            .map((line, index) => {
-                                              const trimmedLine = line.trim();
-                                              if (trimmedLine === "") {
-                                                return <br key={index} />;
-                                              }
-                                              if (
-                                                trimmedLine.startsWith("⚠️")
-                                              ) {
-                                                return (
-                                                  <p
-                                                    key={index}
-                                                    className="text-amber-400 font-medium"
-                                                  >
-                                                    {trimmedLine}
-                                                  </p>
-                                                );
-                                              }
-                                              return (
-                                                <p
-                                                  key={index}
-                                                  className="text-muted-foreground leading-relaxed"
-                                                >
-                                                  {trimmedLine}
-                                                </p>
-                                              );
-                                            })}
-                                        </div>
-                                      )}
-                                      {ticket.details && (
-                                        <div className="text-xs text-muted-foreground/80 my-2 space-y-1">
-                                          {ticket.details
-                                            .split("\n")
-                                            .map((line, idx) => {
-                                              const trimmedLine = line.trim();
-                                              if (trimmedLine === "") {
-                                                return <br key={idx} />;
-                                              }
-                                              const match =
-                                                trimmedLine.match(
-                                                  /^(✅|✔|•|-|\*)\s*(.*)/,
-                                                );
-                                              if (match && match[2]) {
-                                                return (
-                                                  <div
-                                                    key={idx}
-                                                    className="flex items-start pl-5"
-                                                  >
-                                                    <Check className="mr-1.5 h-3.5 w-3.5 text-green-500 shrink-0 mt-px" />
-                                                    <span className="leading-snug">
-                                                      {match[2]}
-                                                    </span>
-                                                  </div>
-                                                );
-                                              }
-                                              return (
-                                                <p
-                                                  key={idx}
-                                                  className="leading-snug ml-5"
-                                                >
-                                                  {" "}
-                                                  {/* Indent non-list items slightly if preferred or remove ml for full width */}
-                                                  {trimmedLine}
-                                                </p>
-                                              );
-                                            })}
-                                        </div>
-                                      )}
-                                    </div>
-                                    <div className="shrink-0 w-full sm:w-auto mt-3 sm:mt-0 flex justify-end">
-                                      <CheckoutButton
-                                        item={{
-                                          id: ticket._key,
-                                          name: ticket.name,
-                                          price: ticket.price,
-                                          isBundle: false,
-                                          maxPerOrder: ticket.maxPerOrder,
-                                          stock: remainingStock(
-                                            ticket.stock,
-                                            ticket._key,
-                                            soldByKey,
-                                          ),
-                                          paymentLink: ticket.paymentLink,
-                                          active: ticket.active,
-                                          salesStart: ticket.salesStart,
-                                          salesEnd: ticket.salesEnd,
-                                          priceId: ticket.priceId,
-                                        }}
-                                        eventDetails={{
-                                          id: event._id,
-                                          title: event.title,
-                                          slug: event.slug.current,
-                                          dateText: formattedDate,
-                                          timeText: formattedTime,
-                                          venueName: event.location?.venueName,
-                                        }}
-                                        globallyTicketsOnSale={
-                                          globallyTicketsOnSale
-                                        }
-                                        currentLanguage={currentLanguage}
-                                      />
-                                    </div>
-                                  </CardContent>
-                                </div>
-                              </div>
-                            </Card>
-                          ))}
+                      {offerGroups.map((group) => (
+                        <div key={group.kind} className="space-y-3">
+                          {group.kind === "bundles" ||
+                          offerGroups.length > 1 ? (
+                            <p className="text-xs tracking-[0.25em] uppercase text-muted-foreground">
+                              {group.kind === "bundles"
+                                ? t(
+                                    currentLanguage,
+                                    "eventSlugPage.bundles.title",
+                                  )
+                                : t(
+                                    currentLanguage,
+                                    "eventSlugPage.tickets.ticketTypesTitle",
+                                  )}
+                            </p>
+                          ) : null}
+                          {group.items.map((item) => renderOfferCard(item))}
                         </div>
-                      )}
-
-                      {/* List Bundles */}
-                      {hasDefinedBundles && (
-                        <div className="space-y-3">
-                          <p className="text-xs tracking-[0.25em] uppercase text-muted-foreground">
-                            {t(currentLanguage, "eventSlugPage.bundles.title")}
-                          </p>
-                          {event.bundles?.map((bundle) => (
-                            <Card
-                              key={bundle._key}
-                              className="border-border bg-background shadow-lg rounded-md overflow-hidden flex flex-col"
-                            >
-                              <div className="size-full bg-repeat p-1 bg-size-[20px_20px]">
-                                <div className="size-full bg-linear-to-br from-background/95 via-background/85 to-background/70 rounded-md pt-1 pb-1 px-3 flex flex-col grow">
-                                  <CardContent className="p-0 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 grow w-full">
-                                    <div className="grow">
-                                      <div className="flex flex-wrap items-baseline mb-3">
-                                        <h4 className="text-foreground font-bold text-lg uppercase leading-tight">
-                                          {bundle.name.replace(
-                                            /\s*\(\d+(\s*\w+)?\)$/,
-                                            "",
-                                          )}
-                                        </h4>
-                                        <span className="mx-2 text-muted-foreground text-lg">
-                                          |
-                                        </span>
-                                        <p className="text-primary font-semibold text-xl whitespace-nowrap">
-                                          {formatPrice(bundle.price)}
-                                          {t(
-                                            currentLanguage,
-                                            "eventSlugPage.tickets.currencySuffix",
-                                          )}
-                                        </p>
-                                      </div>
-                                      {remainingLabel(bundle) && (
-                                        <p className="-mt-2 mb-2 text-xs font-medium uppercase tracking-wide tabular-nums text-amber-600 dark:text-amber-400">
-                                          {remainingLabel(bundle)}
-                                        </p>
-                                      )}
-                                      {bundle.description && (
-                                        <div className="text-sm mb-1 space-y-1">
-                                          {bundle.description
-                                            .split("\n")
-                                            .map((line, index) => {
-                                              const trimmedLine = line.trim();
-                                              if (trimmedLine === "") {
-                                                return <br key={index} />;
-                                              }
-                                              if (
-                                                trimmedLine.startsWith("⚠️")
-                                              ) {
-                                                return (
-                                                  <p
-                                                    key={index}
-                                                    className="text-amber-400 font-medium"
-                                                  >
-                                                    {trimmedLine}
-                                                  </p>
-                                                );
-                                              }
-                                              return (
-                                                <p
-                                                  key={index}
-                                                  className="text-muted-foreground leading-relaxed"
-                                                >
-                                                  {trimmedLine}
-                                                </p>
-                                              );
-                                            })}
-                                        </div>
-                                      )}
-                                      {bundle.details && (
-                                        <div className="text-xs text-muted-foreground/80 my-2 space-y-1">
-                                          {bundle.details
-                                            .split("\n")
-                                            .map((line, idx) => {
-                                              const trimmedLine = line.trim();
-                                              if (trimmedLine === "") {
-                                                return <br key={idx} />;
-                                              }
-                                              const match =
-                                                trimmedLine.match(
-                                                  /^(✅|✔|•|-|\*)\s*(.*)/,
-                                                );
-                                              if (match && match[2]) {
-                                                return (
-                                                  <div
-                                                    key={idx}
-                                                    className="flex items-start pl-5"
-                                                  >
-                                                    <Check className="mr-1.5 h-3.5 w-3.5 text-green-500 shrink-0 mt-px" />
-                                                    <span className="leading-snug">
-                                                      {match[2]}
-                                                    </span>
-                                                  </div>
-                                                );
-                                              }
-                                              return (
-                                                <p
-                                                  key={idx}
-                                                  className="leading-snug ml-5"
-                                                >
-                                                  {" "}
-                                                  {/* Indent non-list items slightly */}
-                                                  {trimmedLine}
-                                                </p>
-                                              );
-                                            })}
-                                        </div>
-                                      )}
-                                    </div>
-                                    <div className="shrink-0 w-full sm:w-auto mt-3 sm:mt-0 flex justify-end">
-                                      <CheckoutButton
-                                        item={{
-                                          id: bundle._key,
-                                          name: bundle.name,
-                                          price: bundle.price,
-                                          isBundle: true,
-                                          maxPerOrder: bundle.maxPerOrder,
-                                          stock: remainingStock(
-                                            bundle.stock,
-                                            bundle._key,
-                                            soldByKey,
-                                          ),
-                                          paymentLink: bundle.paymentLink,
-                                          active: bundle.active,
-                                          salesStart: bundle.salesStart,
-                                          salesEnd: bundle.salesEnd,
-                                          priceId: bundle.priceId,
-                                          ticketsIncluded:
-                                            bundle.ticketsIncluded,
-                                        }}
-                                        eventDetails={{
-                                          id: event._id,
-                                          title: event.title,
-                                          slug: event.slug.current,
-                                          dateText: formattedDate,
-                                          timeText: formattedTime,
-                                          venueName: event.location?.venueName,
-                                        }}
-                                        globallyTicketsOnSale={
-                                          globallyTicketsOnSale
-                                        }
-                                        currentLanguage={currentLanguage}
-                                      />
-                                    </div>
-                                  </CardContent>
-                                </div>
-                              </div>
-                            </Card>
-                          ))}
-                        </div>
-                      )}
+                      ))}
                     </div>
                   </>
                 )}
@@ -821,6 +743,21 @@ export default function EventPageContent({ event }: EventPageContentProps) {
         </AppPageContainer>
       </PageContentBelowIntro>
       <Footer />
+      {featuredOffer ? (
+        <>
+          {/* Room so the mobile buy bar never covers the footer. */}
+          <div className="h-24 md:hidden" aria-hidden />
+          <MobileBuyBar
+            targetId={`offer-${featuredOffer._key}`}
+            sectionId="event-tickets"
+            eyebrow={t(currentLanguage, "eventSlugPage.tickets.onSaleNow")}
+            name={cleanOfferName(featuredOffer.name)}
+            priceText={`${formatPrice(featuredOffer.price)}${currencySuffix}`}
+            ctaLabel={t(currentLanguage, "eventSlugPage.tickets.stickyCta")}
+            isBundle={featuredOffer.isBundle}
+          />
+        </>
+      ) : null}
     </AppPageShell>
   );
 }

@@ -6,6 +6,7 @@ import Footer from "@/components/landing/footer";
 import { t } from "@/lib/i18n/translations";
 import { SectionHeader } from "@/components/landing/section-header";
 import { EventStackList } from "@/components/event/event-stack-list";
+import { eventCardLabels } from "@/components/event/event-card-labels";
 import type { WereEventCard as WereEventCardModel } from "@/components/event/were-event-card";
 import { PageIntro } from "@/components/layout/page-intro";
 import { PageContentBelowIntro } from "@/components/layout/page-content-below-intro";
@@ -25,6 +26,7 @@ export default function EventsPageContent({
   const hasAnyEvents = upcomingCards.length > 0 || pastCards.length > 0;
   const reserveLabel = t(currentLanguage, "eventsPage.reserve");
   const galleryLabel = t(currentLanguage, "eventsPage.viewGallery");
+  const cardLabels = eventCardLabels(currentLanguage);
 
   return (
     <AppPageShell>
@@ -53,6 +55,7 @@ export default function EventsPageContent({
                 events={upcomingCards}
                 reserveLabel={reserveLabel}
                 galleryLabel={galleryLabel}
+                labels={cardLabels}
               />
             </div>
           ) : null}
@@ -70,6 +73,7 @@ export default function EventsPageContent({
                 events={pastCards}
                 reserveLabel={reserveLabel}
                 galleryLabel={galleryLabel}
+                labels={cardLabels}
               />
             </div>
           ) : null}

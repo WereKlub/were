@@ -86,15 +86,54 @@ function formatSurPlaceLabel(
   return `${formatted} + ${drinkLabel}`;
 }
 
-function pickPrices(
-  raw: SanityEventCardSource,
-): { prevente: string; surplace?: string } | undefined {
+/**
+ * Cheapest bundle on sale right now (active, inside its sales window), if any.
+ * Used only when no single ticket is on sale, so the card advertises something buyable.
+ */
+function cheapestBundleOnSaleNow(
+  raw: SanityEventCardSource["bundles"],
+): { price: number; name?: string; ticketsIncluded?: number } | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const onSale = raw.filter(
+    (b) => b.active !== false && b.price != null && isWithinSalesWindow(b),
+  );
+  if (onSale.length === 0) return undefined;
+  const cheapest = onSale.reduce((a, b) => (b.price! < a.price! ? b : a));
+  return {
+    price: cheapest.price!,
+    name: cheapest.name?.trim() || undefined,
+    ticketsIncluded: cheapest.ticketsIncluded,
+  };
+}
+
+function hasTicketOnSaleNow(
+  raw: SanityEventCardSource["ticketTypes"],
+): boolean {
+  return (
+    Array.isArray(raw) &&
+    raw.some(
+      (t) => t.active !== false && t.price != null && isWithinSalesWindow(t),
+    )
+  );
+}
+
+function pickPrices(raw: SanityEventCardSource): WereEventCard["prices"] {
   const cardPricing = raw.cardPricing;
   const ticketTypes = raw.ticketTypes;
 
   const cheapest = cheapestTicketPrice(ticketTypes);
   const highest = highestTicketPrice(ticketTypes);
-  const preventeAmount = cardPricing?.preventeAmount ?? cheapest;
+
+  // When no ticket is on sale right now but a bundle is (e.g. between Early bird and Regular),
+  // advertise the bundle with its name instead of a ticket that cannot be bought yet.
+  // An explicit cardPricing.preventeAmount set in Sanity always wins.
+  const bundleNow =
+    cardPricing?.preventeAmount == null && !hasTicketOnSaleNow(ticketTypes)
+      ? cheapestBundleOnSaleNow(raw.bundles)
+      : undefined;
+
+  const preventeAmount =
+    cardPricing?.preventeAmount ?? bundleNow?.price ?? cheapest;
 
   const surplaceFallback =
     hasExplicitSurPlace(cardPricing) || highest == null || highest === cheapest
@@ -108,6 +147,9 @@ function pickPrices(
   return {
     prevente: preventeAmount != null ? formatPriceXof(preventeAmount) : "—",
     surplace: surplaceDisplay,
+    preventeBundle: bundleNow?.name
+      ? { name: bundleNow.name, ticketsIncluded: bundleNow.ticketsIncluded }
+      : undefined,
   };
 }
 

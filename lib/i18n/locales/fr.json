@@ -111,7 +111,13 @@
     "pastSection": "Passés",
     "reserve": "Réserver",
     "viewGallery": "Voir la galerie",
-    "backToEvents": "Retour aux événements"
+    "backToEvents": "Retour aux événements",
+    "card": {
+      "lineup": "Line-up",
+      "presale": "Prévente",
+      "atDoor": "Sur place",
+      "bundleNote": "{name} · {count} places"
+    }
   },
   "newsPage": {
     "sectionBanner": "Blog",
@@ -190,7 +196,11 @@
       "title": "Billets",
       "buyNow": "Acheter",
       "getETicket": "Obtenir ticket",
-      "currencySuffix": " F CFA"
+      "currencySuffix": " F CFA",
+      "ticketTypesTitle": "Billets",
+      "onSaleNow": "En vente",
+      "ticketsIncluded": "{count} billets inclus",
+      "stickyCta": "Réserver"
     },
     "bundles": {
       "title": "Packs"
@@ -275,6 +285,13 @@
       "functionError": "Impossible d'initier le paiement. Veuillez réessayer.",
       "lomiUrlMissing": "URL de paiement non reçue. Veuillez réessayer.",
       "submitError": "Une erreur est survenue. Veuillez réessayer."
+    },
+    "hints": {
+      "name": "Ajoutez votre nom complet pour continuer.",
+      "email": "Ajoutez votre e-mail pour continuer.",
+      "validEmail": "Saisissez un e-mail valide pour continuer.",
+      "nameAndEmail": "Ajoutez votre nom complet et votre e-mail pour continuer.",
+      "nameAndValidEmail": "Ajoutez votre nom complet et un e-mail valide pour continuer."
     }
   },
   "cartModal": {
