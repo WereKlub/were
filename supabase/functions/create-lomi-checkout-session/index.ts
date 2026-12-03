@@ -24,6 +24,99 @@ const APP_BASE_URL = (
 ).replace(/\/$/, ""); // Remove trailing slash
 const LOMI_CHECKOUT_BASE_URL = "https://checkout.lomi.africa/pay";
 
+// Sanity (public dataset) — used to read the ticket's starting stock and sales window.
+const SANITY_PROJECT_ID = Deno.env.get("SANITY_PROJECT_ID") || "k05pnb0n";
+const SANITY_DATASET = Deno.env.get("SANITY_DATASET") || "production";
+const SANITY_API_VERSION = "2023-05-03";
+
+type SanityTicketItem = {
+  stock?: number | null;
+  active?: boolean | null;
+  salesStart?: string | null;
+  salesEnd?: string | null;
+};
+
+type AvailabilityResult =
+  | { ok: true; remaining: number | null }
+  | {
+      ok: false;
+      code:
+        | "inactive"
+        | "not_started"
+        | "sales_ended"
+        | "sold_out"
+        | "not_enough";
+      remaining: number | null;
+    };
+
+/** Reads the ticket/bundle from Sanity. Returns undefined when Sanity cannot be reached. */
+async function fetchSanityTicketItem(
+  eventId: string,
+  itemKey: string,
+): Promise<SanityTicketItem | null | undefined> {
+  const query =
+    `*[_type == "event" && _id == $eventId][0]{` +
+    `"item": coalesce(ticketTypes[_key == $key][0]{stock, active, salesStart, salesEnd}, ` +
+    `bundles[_key == $key][0]{stock, active, salesStart, salesEnd})}`;
+  const url =
+    `https://${SANITY_PROJECT_ID}.api.sanity.io/v${SANITY_API_VERSION}/data/query/${SANITY_DATASET}` +
+    `?query=${encodeURIComponent(query)}` +
+    `&${encodeURIComponent("$eventId")}=${encodeURIComponent(JSON.stringify(eventId))}` +
+    `&${encodeURIComponent("$key")}=${encodeURIComponent(JSON.stringify(itemKey))}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.warn("Stock check: Sanity responded", res.status);
+      return undefined;
+    }
+    const json = await res.json();
+    return (json?.result?.item as SanityTicketItem | null) ?? null;
+  } catch (err) {
+    console.warn("Stock check: Sanity fetch failed", err);
+    return undefined;
+  }
+}
+
+/**
+ * Remaining = Sanity starting stock - paid (non-complimentary) units for this ticket key.
+ * Computed live from purchases so webhook retries can never double-count.
+ * Empty Sanity stock = unlimited. If Sanity or the count is unreachable we do not block the sale.
+ */
+async function checkTicketAvailability(
+  eventId: string,
+  itemKey: string,
+  quantity: number,
+): Promise<AvailabilityResult> {
+  const item = await fetchSanityTicketItem(eventId, itemKey);
+  if (!item) return { ok: true, remaining: null };
+
+  if (item.active === false)
+    return { ok: false, code: "inactive", remaining: null };
+  const now = Date.now();
+  if (item.salesStart && now < new Date(item.salesStart).getTime()) {
+    return { ok: false, code: "not_started", remaining: null };
+  }
+  if (item.salesEnd && now > new Date(item.salesEnd).getTime()) {
+    return { ok: false, code: "sales_ended", remaining: null };
+  }
+  if (typeof item.stock !== "number") return { ok: true, remaining: null };
+
+  const { data, error } = await supabase.rpc("get_event_ticket_sales", {
+    p_event_id: eventId,
+  });
+  if (error) {
+    console.warn("Stock check: could not read sales count", error);
+    return { ok: true, remaining: null };
+  }
+  const row = (
+    data as { ticket_type_id: string; sold_units: number }[] | null
+  )?.find((r) => r.ticket_type_id === itemKey);
+  const remaining = Math.max(0, item.stock - Number(row?.sold_units ?? 0));
+  if (remaining <= 0) return { ok: false, code: "sold_out", remaining: 0 };
+  if (quantity > remaining) return { ok: false, code: "not_enough", remaining };
+  return { ok: true, remaining };
+}
+
 interface RequestPayload {
   eventId: string;
   eventTitle: string;
@@ -142,6 +235,34 @@ serve(async (req: Request) => {
       );
     }
 
+    // --- Stock / sales window check (before any customer or purchase row is written) ---
+    const availability = await checkTicketAvailability(
+      payload.eventId,
+      payload.ticketTypeId,
+      payload.quantity,
+    );
+    if (!availability.ok) {
+      const messages: Record<string, string> = {
+        inactive: "This ticket is not available.",
+        not_started: "Sales for this ticket have not started yet.",
+        sales_ended: "Sales for this ticket have ended.",
+        sold_out: "This ticket is sold out.",
+        not_enough: `Only ${availability.remaining} left.`,
+      };
+      return new Response(
+        JSON.stringify({
+          error: messages[availability.code],
+          code: availability.code,
+          remaining: availability.remaining,
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 409,
+        },
+      );
+    }
+    const stockLimited = availability.remaining !== null;
+
     // --- Upsert Customer using RPC ---
     console.log("Creating/updating customer using RPC function");
     const { data: customerId, error: customerError } = await supabase.rpc(
@@ -251,8 +372,12 @@ serve(async (req: Request) => {
         payload.allowCouponCode !== undefined ? payload.allowCouponCode : true,
       // Qty can change on Lomi; record_lomi_payment reconciles
       // purchases.quantity from the amount actually paid.
-      allow_quantity:
-        payload.allowQuantity !== undefined ? payload.allowQuantity : true,
+      // When stock is limited, lock the quantity so Lomi cannot raise it past what is left.
+      allow_quantity: stockLimited
+        ? false
+        : payload.allowQuantity !== undefined
+          ? payload.allowQuantity
+          : true,
       metadata: {
         internal_purchase_id: purchaseId,
         event_id: payload.eventId,

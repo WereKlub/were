@@ -22,6 +22,8 @@ import {
 import { PageIntro } from "@/components/layout/page-intro";
 import { PageContentBelowIntro } from "@/components/layout/page-content-below-intro";
 import { DetailSectionHeader } from "@/components/layout/detail-section-header";
+import { useTicketSales } from "@/components/event/use-ticket-sales";
+import { remainingStock } from "@/lib/utils/ticket-stock";
 
 interface TicketTypeData {
   _key: string;
@@ -196,6 +198,23 @@ const renderFormattedText = (text: string) => {
 
 export default function EventPageContent({ event }: EventPageContentProps) {
   const { currentLanguage } = useTranslation();
+  const soldByKey = useTicketSales(event._id);
+
+  /** Live "N left" label: once sales are loaded, for limited stock, including tickets whose sales window has closed. */
+  const remainingLabel = (item: {
+    _key: string;
+    stock?: number | null;
+    active: boolean;
+    salesEnd?: string | null;
+  }) => {
+    if (soldByKey === null) return null;
+    const remaining = remainingStock(item.stock, item._key, soldByKey);
+    if (remaining === null || remaining <= 0) return null;
+    if (item.active === false) return null;
+    return t(currentLanguage, "eventSlugPage.tickets.remaining", {
+      count: remaining,
+    });
+  };
 
   // Track event page view
   useEffect(() => {
@@ -395,6 +414,11 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                                           )}
                                         </p>
                                       </div>
+                                      {remainingLabel(ticket) && (
+                                        <p className="-mt-2 mb-2 text-xs font-medium uppercase tracking-wide tabular-nums text-amber-600 dark:text-amber-400">
+                                          {remainingLabel(ticket)}
+                                        </p>
+                                      )}
                                       {ticket.description && (
                                         <div className="text-sm mb-1 space-y-1">
                                           {ticket.description
@@ -475,7 +499,11 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                                           price: ticket.price,
                                           isBundle: false,
                                           maxPerOrder: ticket.maxPerOrder,
-                                          stock: ticket.stock,
+                                          stock: remainingStock(
+                                            ticket.stock,
+                                            ticket._key,
+                                            soldByKey,
+                                          ),
                                           paymentLink: ticket.paymentLink,
                                           active: ticket.active,
                                           salesStart: ticket.salesStart,
@@ -537,6 +565,11 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                                           )}
                                         </p>
                                       </div>
+                                      {remainingLabel(bundle) && (
+                                        <p className="-mt-2 mb-2 text-xs font-medium uppercase tracking-wide tabular-nums text-amber-600 dark:text-amber-400">
+                                          {remainingLabel(bundle)}
+                                        </p>
+                                      )}
                                       {bundle.description && (
                                         <div className="text-sm mb-1 space-y-1">
                                           {bundle.description
@@ -617,7 +650,11 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                                           price: bundle.price,
                                           isBundle: true,
                                           maxPerOrder: bundle.maxPerOrder,
-                                          stock: bundle.stock,
+                                          stock: remainingStock(
+                                            bundle.stock,
+                                            bundle._key,
+                                            soldByKey,
+                                          ),
                                           paymentLink: bundle.paymentLink,
                                           active: bundle.active,
                                           salesStart: bundle.salesStart,

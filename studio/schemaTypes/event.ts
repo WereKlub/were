@@ -313,7 +313,8 @@ export default {
               name: 'stock',
               title: 'Stock',
               type: 'number',
-              description: 'Leave empty or set 0 for sold out.',
+              description:
+                'Starting stock. Leave empty for unlimited, 0 = sold out. Paid online (Lomi) sales are subtracted automatically on the website; do not lower this by hand.',
               validation: (Rule: Rule) => Rule.integer().min(0),
             },
             {
@@ -358,7 +359,7 @@ export default {
             }) {
               let subtitle = `${price} XOF`
               if (stock !== undefined && stock !== null) {
-                subtitle += ` - ${stock} left`
+                subtitle += ` - stock ${stock}`
               } else {
                 subtitle += ` - Unlimited`
               }
@@ -423,7 +424,8 @@ export default {
               name: 'stock',
               title: 'Stock',
               type: 'number',
-              description: 'Leave empty or set 0 for sold out.',
+              description:
+                'Starting stock. Leave empty for unlimited, 0 = sold out. Paid online (Lomi) sales are subtracted automatically on the website; do not lower this by hand.',
               validation: (Rule: Rule) => Rule.integer().min(0),
             },
             {
