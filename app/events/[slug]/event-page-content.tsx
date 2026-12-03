@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { CalendarDays, Clock, MapPin, Users, Check } from "lucide-react";
 import Header from "@/components/landing/header";
 import Footer from "@/components/landing/footer";
@@ -487,14 +486,13 @@ export default function EventPageContent({ event }: EventPageContentProps) {
       <PageContentBelowIntro className="border-t-0">
         <AppPageContainer className="pb-20 pt-2 md:pt-4">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-5 lg:gap-12">
-            <div className="relative h-[min(85vh,44rem)] w-full overflow-hidden rounded-md border border-border/50 bg-muted shadow-lg lg:col-span-2 lg:h-[min(38rem,calc(100svh-8rem))]">
-              <Image
+            <div className="relative w-full overflow-hidden rounded-md border border-border/50 bg-muted shadow-lg lg:col-span-2 lg:h-[min(38rem,calc(100svh-8rem))]">
+              {/* Plain img so the flyer keeps its own proportions on mobile. A fixed tall frame with object-cover was cropping square and portrait flyers on the sides. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={event.flyer?.url || "/banner.webp"}
                 alt={event.title}
-                priority
-                fill
-                className="object-cover object-center"
-                sizes="(max-width: 1024px) 100vw, 420px"
+                className="block h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:w-full lg:object-cover lg:object-center"
               />
             </div>
 
