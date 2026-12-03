@@ -1,14 +1,19 @@
 import { WereEventCard } from "@/components/event/were-event-card";
-import type { WereEventCard as WereEventCardModel } from "@/components/event/were-event-card";
+import type {
+  WereEventCard as WereEventCardModel,
+  WereEventCardLabels,
+} from "@/components/event/were-event-card";
 
 export function EventStackList({
   events,
   reserveLabel,
   galleryLabel,
+  labels,
 }: {
   events: WereEventCardModel[];
   reserveLabel?: string;
   galleryLabel?: string;
+  labels?: WereEventCardLabels;
 }) {
   if (events.length === 0) return null;
 
@@ -20,6 +25,7 @@ export function EventStackList({
           event={event}
           reserveLabel={reserveLabel}
           galleryLabel={galleryLabel}
+          labels={labels}
         />
       ))}
     </div>

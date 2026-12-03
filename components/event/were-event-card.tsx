@@ -18,6 +18,8 @@ export interface WereEventCard {
     prevente: string;
     /** Full sur-place line (may include "+ N conso"); currency not appended in UI */
     surplace?: string;
+    /** Set when the presale price shown is a bundle (no single ticket on sale right now). */
+    preventeBundle?: { name: string; ticketsIncluded?: number };
   };
   /** True when Sanity `gallery` has at least one image */
   hasGallery?: boolean;
@@ -29,10 +31,26 @@ export interface WereEventCard {
   textColor: string;
 }
 
+export interface WereEventCardLabels {
+  lineup: string;
+  presale: string;
+  atDoor: string;
+  /** e.g. "{name} · {count} tickets"; receives the bundle name and ticket count. */
+  bundleNote: (name: string, count?: number) => string;
+}
+
+const DEFAULT_LABELS: WereEventCardLabels = {
+  lineup: "Line-up",
+  presale: "Prévente",
+  atDoor: "Sur place",
+  bundleNote: (name, count) => (count ? `${name} · ${count} places` : name),
+};
+
 interface WereEventCardProps {
   event: WereEventCard;
   reserveLabel?: string;
   galleryLabel?: string;
+  labels?: WereEventCardLabels;
 }
 
 function eventHref(event: WereEventCard): string {
@@ -62,6 +80,7 @@ export function WereEventCard({
   event,
   reserveLabel,
   galleryLabel,
+  labels = DEFAULT_LABELS,
 }: WereEventCardProps) {
   const href = eventHref(event);
   const cta = panelButton(event, reserveLabel, galleryLabel);
@@ -121,7 +140,7 @@ export function WereEventCard({
         <div className="mt-10 md:mt-12 space-y-6">
           <div className="space-y-3">
             <p className="text-xs tracking-[0.25em] uppercase opacity-70">
-              Line-up
+              {labels.lineup}
             </p>
             <p className="text-sm md:text-base uppercase tracking-wide leading-relaxed font-medium">
               {event.lineup.join(" — ")}
@@ -135,7 +154,7 @@ export function WereEventCard({
             >
               <div>
                 <p className="text-xs tracking-[0.25em] uppercase opacity-70">
-                  Prévente
+                  {labels.presale}
                 </p>
                 <p>
                   <span className="text-lg md:text-xl font-bold">
@@ -143,11 +162,19 @@ export function WereEventCard({
                   </span>{" "}
                   F
                 </p>
+                {event.prices.preventeBundle ? (
+                  <p className="mt-1 text-xs uppercase tracking-wide opacity-80">
+                    {labels.bundleNote(
+                      event.prices.preventeBundle.name,
+                      event.prices.preventeBundle.ticketsIncluded,
+                    )}
+                  </p>
+                ) : null}
               </div>
               {event.prices.surplace ? (
                 <div>
                   <p className="text-xs tracking-[0.25em] uppercase opacity-70">
-                    Sur place
+                    {labels.atDoor}
                   </p>
                   <p className="text-lg md:text-xl font-bold">
                     {event.prices.surplace}

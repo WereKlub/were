@@ -111,7 +111,13 @@
     "pastSection": "Past",
     "reserve": "Book tickets",
     "viewGallery": "View gallery",
-    "backToEvents": "Back to events"
+    "backToEvents": "Back to events",
+    "card": {
+      "lineup": "Line-up",
+      "presale": "Presale",
+      "atDoor": "At the door",
+      "bundleNote": "{name} · {count} tickets"
+    }
   },
   "newsPage": {
     "sectionBanner": "Blog",
@@ -190,7 +196,11 @@
       "title": "Tickets",
       "buyNow": "Buy now",
       "getETicket": "Get Ticket",
-      "currencySuffix": " F CFA"
+      "currencySuffix": " F CFA",
+      "ticketTypesTitle": "Tickets",
+      "onSaleNow": "On sale now",
+      "ticketsIncluded": "{count} tickets included",
+      "stickyCta": "Book"
     },
     "bundles": {
       "title": "Bundles"
@@ -275,6 +285,13 @@
       "functionError": "Could not initiate payment. Please try again.",
       "lomiUrlMissing": "Payment URL not received. Please try again.",
       "submitError": "An error occurred. Please try again."
+    },
+    "hints": {
+      "name": "Add your full name to continue.",
+      "email": "Add your email to continue.",
+      "validEmail": "Enter a valid email to continue.",
+      "nameAndEmail": "Add your full name and email to continue.",
+      "nameAndValidEmail": "Add your full name and a valid email to continue."
     }
   },
   "cartModal": {

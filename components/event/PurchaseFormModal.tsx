@@ -404,15 +404,23 @@ export default function PurchaseFormModal({
     }
   };
 
-  const isFormValid = () => {
-    return (
-      userName.trim().length > 0 &&
-      userEmail.trim().length > 0 &&
-      validateEmail(userEmail) &&
-      userPhone.trim().length > 4 &&
-      quantity > 0
-    );
-  };
+  // Phone is optional: only name, a valid email and a quantity are needed to pay.
+  const missingFieldsHint = (() => {
+    const nameMissing = userName.trim().length === 0;
+    const emailMissing = userEmail.trim().length === 0;
+    const emailInvalid = !emailMissing && !validateEmail(userEmail);
+    if (nameMissing && emailMissing)
+      return t(currentLanguage, "purchaseModal.hints.nameAndEmail");
+    if (nameMissing && emailInvalid)
+      return t(currentLanguage, "purchaseModal.hints.nameAndValidEmail");
+    if (nameMissing) return t(currentLanguage, "purchaseModal.hints.name");
+    if (emailMissing) return t(currentLanguage, "purchaseModal.hints.email");
+    if (emailInvalid)
+      return t(currentLanguage, "purchaseModal.hints.validEmail");
+    return null;
+  })();
+
+  const isFormValid = () => missingFieldsHint === null && quantity > 0;
 
   const totalPrice = item.price * quantity;
   const actualTicketCount = item.isBundle
@@ -598,6 +606,10 @@ export default function PurchaseFormModal({
                     >
                       <Label className="text-sm">
                         {t(currentLanguage, "purchaseModal.labels.phone")}
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          ({t(currentLanguage, "purchaseModal.labels.optional")}
+                          )
+                        </span>
                       </Label>
                       <PhoneNumberInput
                         value={userPhone}
@@ -699,6 +711,14 @@ export default function PurchaseFormModal({
                 </div>
 
                 <div className="px-3 md:px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 border-t border-border shrink-0">
+                  {!isLoading && missingFieldsHint ? (
+                    <p
+                      className="mb-2 text-center text-xs text-muted-foreground"
+                      aria-live="polite"
+                    >
+                      {missingFieldsHint}
+                    </p>
+                  ) : null}
                   <Button
                     type="submit"
                     form="purchase-checkout-form"

@@ -64,6 +64,7 @@ import {
 import { ThemeModeSwitch } from "@/components/landing/theme-mode-switch";
 import { cn } from "@/lib/actions/utils";
 import CustomersPanel from "./customers-panel";
+import EventInsights, { isGuestListPurchase } from "./event-insights";
 
 interface Purchase {
   purchase_id: string;
@@ -1052,11 +1053,21 @@ export default function AdminClient() {
           (sum, p) => sum + getScannedCount(p),
           0,
         );
+        // Guest list = complimentary invites; everything else paid is an online sale.
+        const guestPurchases = paidPurchases.filter(isGuestListPurchase);
+        const guestTickets = guestPurchases.reduce(
+          (sum, p) => sum + getAdmissionTotal(p),
+          0,
+        );
 
         return {
           total_purchases: totalPurchases,
           total_tickets: totalTickets,
           scanned_tickets: scannedTickets,
+          guest_purchases: guestPurchases.length,
+          guest_tickets: guestTickets,
+          paid_online_purchases: totalPurchases - guestPurchases.length,
+          paid_online_tickets: totalTickets - guestTickets,
           event_id: selectedEvent,
         };
       })()
@@ -1249,6 +1260,10 @@ export default function AdminClient() {
                   <div className="text-xl sm:text-2xl font-bold text-purple-950 dark:text-purple-100">
                     {currentEventStats.total_purchases}
                   </div>
+                  <div className="text-[11px] leading-tight text-purple-800/80 dark:text-purple-300/80 tabular-nums">
+                    {currentEventStats.paid_online_purchases} online ·{" "}
+                    {currentEventStats.guest_purchases} guest
+                  </div>
                 </CardContent>
               </Card>
               <Card className="rounded-sm border-border bg-blue-100/90 dark:bg-blue-900/20">
@@ -1258,6 +1273,10 @@ export default function AdminClient() {
                   </div>
                   <div className="text-xl sm:text-2xl font-bold text-blue-950 dark:text-blue-100">
                     {currentEventStats.total_tickets}
+                  </div>
+                  <div className="text-[11px] leading-tight text-blue-800/80 dark:text-blue-300/80 tabular-nums">
+                    {currentEventStats.paid_online_tickets} paid online ·{" "}
+                    {currentEventStats.guest_tickets} guest list
                   </div>
                 </CardContent>
               </Card>
@@ -1284,6 +1303,22 @@ export default function AdminClient() {
               </Card>
             </div>
           </div>
+        )}
+
+        {selectedEvent && (
+          <EventInsights
+            eventId={selectedEvent}
+            purchases={purchases}
+            getAdmissionTotal={getAdmissionTotal}
+            getScannedCount={getScannedCount}
+            isRecoverableCheckout={isRecoverableCheckout}
+            isAbandonedCartRow={isAbandonedCartRow}
+            isRecoveryEmailActionable={isRecoveryEmailActionable}
+            onShowUnfinished={() => {
+              setActiveTab("purchases");
+              setStatusFilter("failed");
+            }}
+          />
         )}
 
         <div className="w-full space-y-6">
