@@ -8,6 +8,7 @@ import { Loader2, Ticket, Plus, Minus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n/translations";
+import type { Language } from "@/lib/i18n/config";
 import { useTranslation } from "@/lib/contexts/TranslationContext";
 import { SupabaseClient } from "@supabase/supabase-js";
 import PhoneNumberInput from "@/components/ui/phone-number-input";
@@ -79,6 +80,39 @@ interface PurchaseFormModalProps {
     venueName?: string;
   };
   supabaseClient: SupabaseClient;
+}
+
+/** Maps the checkout function's 409 stock/sales-window answer to page-language copy. */
+async function readAvailabilityError(
+  functionError: unknown,
+  currentLanguage: Language,
+): Promise<string | null> {
+  const context = (functionError as { context?: unknown })?.context;
+  if (!(context instanceof Response)) return null;
+  try {
+    const body = (await context.clone().json()) as {
+      code?: string;
+      remaining?: number | null;
+    };
+    switch (body?.code) {
+      case "sold_out":
+        return t(currentLanguage, "eventSlugPage.availability.soldOut");
+      case "sales_ended":
+        return t(currentLanguage, "eventSlugPage.availability.salesEnded");
+      case "not_started":
+        return t(currentLanguage, "eventSlugPage.availability.notStarted");
+      case "inactive":
+        return t(currentLanguage, "eventSlugPage.availability.inactive");
+      case "not_enough":
+        return t(currentLanguage, "purchaseModal.errors.quantityExceedsStock", {
+          stock: body.remaining ?? 0,
+        });
+      default:
+        return null;
+    }
+  } catch {
+    return null;
+  }
 }
 
 export default function PurchaseFormModal({
@@ -332,8 +366,12 @@ export default function PurchaseFormModal({
 
       if (functionError) {
         console.error("Supabase function error:", functionError);
+        const availabilityMessage = await readAvailabilityError(
+          functionError,
+          currentLanguage,
+        );
         setError(
-          functionError.message ||
+          availabilityMessage ||
             t(currentLanguage, "purchaseModal.errors.functionError"),
         );
         setIsLoading(false);
@@ -492,8 +530,7 @@ export default function PurchaseFormModal({
                             </span>
                           </>
                         )}
-                        {!item.isBundle &&
-                          item.stock !== null &&
+                        {item.stock !== null &&
                           item.stock !== undefined &&
                           item.stock > 0 && (
                             <>

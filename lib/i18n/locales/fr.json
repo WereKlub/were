@@ -177,11 +177,13 @@
       "inactive": "Actuellement indisponible",
       "soldOut": "Épuisé",
       "salesStart": "Les ventes commencent le {startDate}",
-      "salesEnded": "Épuisé",
+      "salesEnded": "Ventes terminées",
+      "notStarted": "Pas encore en vente",
       "unavailable": "Indisponible",
       "misconfigured": "Erreur du système de billetterie."
     },
     "tickets": {
+      "remaining": "{count} restants",
       "salesClosedGlobal": "La billetterie pour cet événement est actuellement fermée.",
       "noItemsListed": "Aucun billet ou pack n'est actuellement listé pour cet événement.",
       "eventPassed": "Cet événement a déjà eu lieu. La billetterie est fermée.",

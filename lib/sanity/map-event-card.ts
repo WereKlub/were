@@ -1,6 +1,7 @@
 import type { WereEventCard } from "@/components/event/were-event-card";
 import type { SanityEventCardSource } from "@/lib/sanity/queries";
 import { resolveEventCardColors } from "@/lib/sanity/event-card-colors";
+import { isSalesEnded, isWithinSalesWindow } from "@/lib/utils/ticket-stock";
 
 function formatEventDate(iso: string): string {
   const d = new Date(iso);
@@ -30,13 +31,22 @@ function formatPriceXof(n: number): string {
   return Math.round(n).toLocaleString("fr-FR");
 }
 
+/**
+ * Lowest price someone can still pay online: tickets on sale now first, then upcoming ones.
+ * Tickets whose sales window has closed (e.g. a finished Early bird) are skipped. Falls back to
+ * every active ticket only when all sales have ended, so past events still show a price.
+ */
 function cheapestTicketPrice(
   raw: SanityEventCardSource["ticketTypes"],
 ): number | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const active = raw.filter((t) => t.active !== false && t.price != null);
   if (active.length === 0) return undefined;
-  return Math.min(...active.map((t) => t.price!));
+  const onSaleNow = active.filter((t) => isWithinSalesWindow(t));
+  const notEnded = active.filter((t) => !isSalesEnded(t));
+  const pool =
+    onSaleNow.length > 0 ? onSaleNow : notEnded.length > 0 ? notEnded : active;
+  return Math.min(...pool.map((t) => t.price!));
 }
 
 function highestTicketPrice(

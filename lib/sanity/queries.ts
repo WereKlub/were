@@ -505,7 +505,13 @@ export interface SanityEventCardSource {
   cardBackgroundColor?: string | null;
   cardTextColor?: string | null;
   lineup?: { name?: string }[];
-  ticketTypes?: { name?: string; price?: number; active?: boolean }[];
+  ticketTypes?: {
+    name?: string;
+    price?: number;
+    active?: boolean;
+    salesStart?: string | null;
+    salesEnd?: string | null;
+  }[];
   cardPricing?: {
     preventeAmount?: number;
     surPlaceAmount?: number;
@@ -532,7 +538,7 @@ export async function getAllEventsForWereCards(): Promise<
       cardBackgroundColor,
       cardTextColor,
       "lineup": lineup[]->{name},
-      ticketTypes[]{name, price, active},
+      ticketTypes[]{name, price, active, salesStart, salesEnd},
       cardPricing,
       ticketsAvailable,
       "galleryCount": count(gallery)

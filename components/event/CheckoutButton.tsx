@@ -94,11 +94,14 @@ const getItemAvailabilityStatus = (
   }
   const now = new Date();
   if (item.salesStart && now < new Date(item.salesStart)) {
-    const startDate = new Date(item.salesStart).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const startDate = new Date(item.salesStart).toLocaleDateString(
+      currentLanguage === "fr" ? "fr-FR" : "en-GB",
+      {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      },
+    );
     return {
       available: false,
       reason: t(currentLanguage, "eventSlugPage.availability.salesStart", {
