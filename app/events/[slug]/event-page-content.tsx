@@ -23,7 +23,7 @@ import { PageIntro } from "@/components/layout/page-intro";
 import { PageContentBelowIntro } from "@/components/layout/page-content-below-intro";
 import { DetailSectionHeader } from "@/components/layout/detail-section-header";
 import { useTicketSales } from "@/components/event/use-ticket-sales";
-import { isSalesEnded, remainingStock } from "@/lib/utils/ticket-stock";
+import { remainingStock } from "@/lib/utils/ticket-stock";
 
 interface TicketTypeData {
   _key: string;
@@ -200,7 +200,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
   const { currentLanguage } = useTranslation();
   const soldByKey = useTicketSales(event._id);
 
-  /** Live "N left" label: only once sales are loaded, for limited stock still on sale or upcoming. */
+  /** Live "N left" label: once sales are loaded, for limited stock, including tickets whose sales window has closed. */
   const remainingLabel = (item: {
     _key: string;
     stock?: number | null;
@@ -210,7 +210,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
     if (soldByKey === null) return null;
     const remaining = remainingStock(item.stock, item._key, soldByKey);
     if (remaining === null || remaining <= 0) return null;
-    if (item.active === false || isSalesEnded(item)) return null;
+    if (item.active === false) return null;
     return t(currentLanguage, "eventSlugPage.tickets.remaining", {
       count: remaining,
     });

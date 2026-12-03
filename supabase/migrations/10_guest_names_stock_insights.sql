@@ -30,11 +30,15 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
 AS $$
+DECLARE
+    v_explicit_attendee BOOLEAN := NEW.attendee_name IS NOT NULL AND BTRIM(NEW.attendee_name) <> '';
 BEGIN
-    IF NEW.attendee_name IS NULL OR BTRIM(NEW.attendee_name) = '' THEN
+    IF NOT v_explicit_attendee THEN
         SELECT c.name INTO NEW.attendee_name FROM public.customers c WHERE c.id = NEW.customer_id;
     END IF;
-    IF NEW.attendee_phone IS NULL OR BTRIM(NEW.attendee_phone) = '' THEN
+    -- Only copy the customer phone when this row did not already carry its own attendee.
+    -- A guest invite that left the phone blank must stay blank, not inherit another guest's phone.
+    IF NOT v_explicit_attendee AND (NEW.attendee_phone IS NULL OR BTRIM(NEW.attendee_phone) = '') THEN
         SELECT c.phone INTO NEW.attendee_phone FROM public.customers c WHERE c.id = NEW.customer_id;
     END IF;
     RETURN NEW;
@@ -548,7 +552,7 @@ BEGIN
 END;
 $$;
 
--- get_admin_purchases: copied from 07_admin_amount_mismatch.sql; name/phone now read from the purchase first.
+-- get_admin_purchases: copied from production (07 plus the 09 pending-checkout recovery rule); name/phone now read from the purchase first.
 CREATE OR REPLACE FUNCTION public.get_admin_purchases()
 RETURNS TABLE(
     purchase_id UUID,
@@ -645,7 +649,14 @@ BEGIN
         public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AS abandonment_resolved_by_paid_order,
         (
-          p.status = 'payment_failed'
+          (
+            p.status = 'payment_failed'
+            OR (
+              p.status = 'pending_payment'
+              AND p.lomi_session_id IS NOT NULL
+              AND p.created_at < NOW() - INTERVAL '15 minutes'
+            )
+          )
           AND NOT public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AND public.admin_email_is_valid_for_recovery(c.email)
         ) AS recovery_email_eligible,
@@ -659,7 +670,7 @@ BEGIN
 END;
 $$;
 
--- search_admin_purchases: copied from 07_admin_amount_mismatch.sql; name/phone now read from the purchase first.
+-- search_admin_purchases: copied from production (07 plus the 09 pending-checkout recovery rule); name/phone now read from the purchase first.
 CREATE OR REPLACE FUNCTION public.search_admin_purchases(
     p_search_query TEXT
 )
@@ -758,7 +769,14 @@ BEGIN
         public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AS abandonment_resolved_by_paid_order,
         (
-          p.status = 'payment_failed'
+          (
+            p.status = 'payment_failed'
+            OR (
+              p.status = 'pending_payment'
+              AND p.lomi_session_id IS NOT NULL
+              AND p.created_at < NOW() - INTERVAL '15 minutes'
+            )
+          )
           AND NOT public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AND public.admin_email_is_valid_for_recovery(c.email)
         ) AS recovery_email_eligible,
@@ -779,7 +797,7 @@ BEGIN
 END;
 $$;
 
--- get_admin_purchases_by_event: copied from 07_admin_amount_mismatch.sql; name/phone now read from the purchase first.
+-- get_admin_purchases_by_event: copied from production (07 plus the 09 pending-checkout recovery rule); name/phone now read from the purchase first.
 CREATE OR REPLACE FUNCTION public.get_admin_purchases_by_event(
     p_event_id TEXT
 )
@@ -878,7 +896,14 @@ BEGIN
         public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AS abandonment_resolved_by_paid_order,
         (
-          p.status = 'payment_failed'
+          (
+            p.status = 'payment_failed'
+            OR (
+              p.status = 'pending_payment'
+              AND p.lomi_session_id IS NOT NULL
+              AND p.created_at < NOW() - INTERVAL '15 minutes'
+            )
+          )
           AND NOT public.admin_purchase_has_paid_counterpart(p.id, p.event_id, p.customer_id, c.email)
           AND public.admin_email_is_valid_for_recovery(c.email)
         ) AS recovery_email_eligible,
