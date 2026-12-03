@@ -63,6 +63,7 @@ import {
 } from "@/components/layout/app-page-shell";
 import { ThemeModeSwitch } from "@/components/landing/theme-mode-switch";
 import { cn } from "@/lib/actions/utils";
+import CustomersPanel from "./customers-panel";
 
 interface Purchase {
   purchase_id: string;
@@ -277,6 +278,12 @@ export default function AdminClient() {
   const [inviteGuestPhone, setInviteGuestPhone] = useState("");
   const [inviteTicketCount, setInviteTicketCount] = useState(1);
   const [inviteLoading, setInviteLoading] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+  /** Short success / warning message shown above the tabs. */
+  const [notice, setNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Scanner Tab State
   const [activeTab, setActiveTab] = useState("purchases");
@@ -580,26 +587,39 @@ export default function AdminClient() {
     setPurchases([]);
   };
 
+  const resetInviteForm = () => {
+    setInviteGuestName("");
+    setInviteGuestEmail("");
+    setInviteGuestPhone("");
+    setInviteTicketCount(1);
+    setInviteError("");
+  };
+
   const handleInviteGuest = async () => {
     if (!selectedEvent || !inviteGuestEmail.trim() || !inviteGuestName.trim()) {
+      setInviteError("Guest name and email are required.");
       return;
     }
 
     const selectedEventData = events.find((e) => e.event_id === selectedEvent);
     if (!selectedEventData) {
+      setInviteError("Select an event first.");
       return;
     }
 
+    const guestName = inviteGuestName.trim();
+    setInviteError("");
     setInviteLoading(true);
     try {
-      // Call the issue_guest_ticket RPC
+      // The name and phone are saved on this invitation only. An existing customer with the
+      // same email keeps their name, so earlier guests on that email are not renamed.
       const { data, error } = await supabase.rpc("issue_guest_ticket", {
         p_event_id: selectedEvent,
         p_event_title: selectedEventData.event_title,
         p_event_date_text: selectedEventData.event_date_text || "TBA",
         p_event_time_text: "TBA",
         p_event_venue_name: "TBA",
-        p_guest_name: inviteGuestName.trim(),
+        p_guest_name: guestName,
         p_guest_email: inviteGuestEmail.trim(),
         p_guest_phone: inviteGuestPhone.trim() || null,
         p_ticket_type_name: "Guest List",
@@ -609,16 +629,27 @@ export default function AdminClient() {
 
       if (error) {
         console.error("Error creating guest ticket:", error);
+        const msg = error.message || "";
+        setInviteError(
+          msg.includes("customer_email_valid")
+            ? "That email address is not valid."
+            : msg.includes("INVALID_QUANTITY")
+              ? "Number of tickets must be between 1 and 10."
+              : msg.includes("GUEST_NAME_REQUIRED") ||
+                  msg.includes("GUEST_EMAIL_REQUIRED")
+                ? "Guest name and email are required."
+                : "The guest ticket was not created. Try again.",
+        );
         return;
       }
 
       if (!data || data.length === 0) {
+        setInviteError("The guest ticket was not created. Try again.");
         return;
       }
 
       const result = data[0];
 
-      // Optionally trigger email send
       const { error: emailError } = await supabase.functions.invoke(
         "send-ticket-email",
         {
@@ -626,19 +657,22 @@ export default function AdminClient() {
         },
       );
 
+      setIsInviteDialogOpen(false);
+      resetInviteForm();
+      loadPurchases();
+
       if (emailError) {
         console.error("Ticket created but email failed to send:", emailError);
+        setNotice({
+          kind: "error",
+          text: `Ticket created for ${guestName}, but the email did not send. Use Resend on their row.`,
+        });
+      } else {
+        setNotice({ kind: "success", text: `Ticket sent to ${guestName}.` });
       }
-
-      // Reset form and close dialog
-      setIsInviteDialogOpen(false);
-      setInviteGuestName("");
-      setInviteGuestEmail("");
-      setInviteGuestPhone("");
-      setInviteTicketCount(1);
-      loadPurchases(); // Refresh the list
     } catch (error) {
       console.error("Error inviting guest:", error);
+      setInviteError("The guest ticket was not created. Try again.");
     } finally {
       setInviteLoading(false);
     }
@@ -667,8 +701,54 @@ export default function AdminClient() {
     }
   };
 
+  const contactChanged = (purchase: Purchase) =>
+    newName.trim() !== (purchase.customer_name || "").trim() ||
+    newEmail.trim() !== (purchase.customer_email || "").trim() ||
+    newPhone.trim() !== (purchase.customer_phone || "").trim();
+
+  /** Returns false (and shows the reason) when the update failed. */
+  const saveSelectedPurchaseContact = async (): Promise<boolean> => {
+    if (!selectedPurchase || !contactChanged(selectedPurchase)) return true;
+    const { error: updateError } = await supabase.rpc(
+      "admin_update_purchase_contact",
+      {
+        p_purchase_id: selectedPurchase.purchase_id,
+        p_name: newName.trim() || selectedPurchase.customer_name,
+        p_email: newEmail.trim() || selectedPurchase.customer_email,
+        p_phone: newPhone.trim(),
+      },
+    );
+    if (updateError) {
+      console.error("Error updating contact details:", updateError);
+      setEmailActionError(
+        updateError.message?.includes("customer_email_valid")
+          ? "Invalid email format."
+          : "Contact details were not saved. Try again.",
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const handleSaveContactOnly = async () => {
+    if (!selectedPurchase) return;
+    setEmailActionError("");
+    setEmailActionLoading(true);
+    try {
+      if (await saveSelectedPurchaseContact()) {
+        setIsEmailDialogOpen(false);
+        setSelectedPurchase(null);
+        setNotice({ kind: "success", text: "Contact details saved." });
+        loadPurchases();
+      }
+    } finally {
+      setEmailActionLoading(false);
+    }
+  };
+
   const handleEmailAction = async () => {
     if (!selectedPurchase) return;
+    setEmailActionError("");
     if (
       selectedPurchase.status !== "paid" &&
       !isRecoveryEmailActionable(selectedPurchase)
@@ -678,39 +758,9 @@ export default function AdminClient() {
 
     setEmailActionLoading(true);
     try {
-      // First update customer information if provided
-      if (newEmail || newName || newPhone) {
-        const { error: updateError } = await supabase.rpc(
-          "update_customer_for_resend",
-          {
-            p_customer_id: selectedPurchase.customer_id,
-            p_new_email: newEmail || selectedPurchase.customer_email,
-            p_new_name: newName || selectedPurchase.customer_name,
-            p_new_phone: newPhone || selectedPurchase.customer_phone,
-          },
-        );
-
-        if (updateError) {
-          console.error("Error updating customer:", updateError);
-          // Show more specific error message
-          let errorMessage = "Failed to update customer information";
-          if (updateError.message?.includes("duplicate key")) {
-            errorMessage = "Email already exists for another customer";
-          } else if (updateError.message?.includes("customer_email_valid")) {
-            errorMessage = "Invalid email format";
-          } else if (updateError.message?.includes("Manual review required")) {
-            errorMessage =
-              "Email already exists for a different customer. Manual review required.";
-          } else if (
-            updateError.message?.includes(
-              "already exists for a different customer",
-            )
-          ) {
-            errorMessage = updateError.message; // Use the full message from the function
-          }
-          console.error(errorMessage);
-          return;
-        }
+      // Save the name/phone/email on this order only (other orders on the same email keep theirs).
+      if (!(await saveSelectedPurchaseContact())) {
+        return;
       }
 
       // Reset email dispatch status to allow sending/resending
@@ -723,6 +773,7 @@ export default function AdminClient() {
 
       if (resetError) {
         console.error("Error resetting email status:", resetError);
+        setEmailActionError("Email was not sent. Try again.");
         return;
       }
 
@@ -753,15 +804,14 @@ export default function AdminClient() {
       const isFirstTime =
         selectedPurchase.email_dispatch_status === "NOT_INITIATED" ||
         selectedPurchase.email_dispatch_attempts === 0;
-      if (isRecoverySend) {
-        console.log("Recovery email sent successfully!");
-      } else {
-        console.log(
-          isFirstTime
-            ? "Email sent successfully!"
-            : "Email resent successfully!",
-        );
-      }
+      setNotice({
+        kind: "success",
+        text: isRecoverySend
+          ? "Recovery email sent."
+          : isFirstTime
+            ? "Ticket email sent."
+            : "Ticket email resent.",
+      });
       setIsEmailDialogOpen(false);
       setSelectedPurchase(null);
       setNewEmail("");
@@ -770,6 +820,7 @@ export default function AdminClient() {
       loadPurchases(); // Refresh the list
     } catch (error) {
       console.error("Error sending email:", error);
+      setEmailActionError("Email was not sent. Try again.");
     } finally {
       setEmailActionLoading(false);
     }
@@ -1223,7 +1274,7 @@ export default function AdminClient() {
               <Card className="rounded-sm border-border bg-orange-100/90 dark:bg-orange-900/20">
                 <CardContent className="p-2 sm:p-3">
                   <div className="text-xs text-orange-800 dark:text-orange-300">
-                    Remaining
+                    Not scanned yet
                   </div>
                   <div className="text-xl sm:text-2xl font-bold text-orange-950 dark:text-orange-100">
                     {(currentEventStats.total_tickets || 0) -
@@ -1261,7 +1312,48 @@ export default function AdminClient() {
             >
               Logs
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveTab("customers")}
+              className={`rounded-sm text-xs sm:text-sm ${
+                activeTab === "customers"
+                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                  : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              Customers
+            </Button>
           </div>
+
+          {notice && (
+            <div
+              className={cn(
+                "flex items-start justify-between gap-3 rounded-sm border p-3 text-sm",
+                notice.kind === "success"
+                  ? "border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300"
+                  : "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300",
+              )}
+            >
+              <span>{notice.text}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss"
+                className="shrink-0 opacity-70 hover:opacity-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {activeTab === "customers" && (
+            <CustomersPanel
+              pin={pin}
+              onPinChange={setPin}
+              onNotice={setNotice}
+            />
+          )}
 
           {activeTab === "purchases" && (
             <div className="space-y-6">
@@ -1877,7 +1969,7 @@ export default function AdminClient() {
               <DialogDescription className="text-muted-foreground text-xs sm:text-sm">
                 {selectedPurchase && isRecoveryEmailActionable(selectedPurchase)
                   ? "Update contact details if needed, then send the abandoned checkout recovery message."
-                  : "Update customer information and send the ticket email"}
+                  : "Changes apply to this order only. Other orders on the same email keep their names."}
               </DialogDescription>
             </DialogHeader>
             {selectedPurchase && (
@@ -1888,7 +1980,7 @@ export default function AdminClient() {
                       htmlFor="newName"
                       className="text-foreground text-xs sm:text-sm"
                     >
-                      Customer Name
+                      Name on this ticket
                     </Label>
                     <Input
                       id="newName"
@@ -1974,6 +2066,18 @@ export default function AdminClient() {
                     className="rounded-sm border-border text-foreground hover:bg-card/70 w-full sm:w-auto"
                   >
                     Cancel
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleSaveContactOnly}
+                    disabled={
+                      emailActionLoading ||
+                      !newEmail.trim() ||
+                      !contactChanged(selectedPurchase)
+                    }
+                    className="rounded-sm border-border text-foreground hover:bg-card/70 w-full sm:w-auto"
+                  >
+                    Save without sending
                   </Button>
                   <Button
                     onClick={handleEmailAction}
@@ -2095,6 +2199,12 @@ export default function AdminClient() {
                   }
                   className="rounded-sm bg-background border-border text-foreground text-sm w-24"
                 />
+                {inviteTicketCount > 1 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    All {inviteTicketCount} tickets are issued under this
+                    guest&apos;s name.
+                  </p>
+                )}
               </div>
               {selectedEvent && (
                 <div className="bg-purple-100/90 dark:bg-purple-900/30 p-3 rounded-sm border border-purple-200 dark:border-purple-700">
@@ -2107,15 +2217,17 @@ export default function AdminClient() {
                   </div>
                 </div>
               )}
+              {inviteError ? (
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {inviteError}
+                </p>
+              ) : null}
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setIsInviteDialogOpen(false);
-                    setInviteGuestName("");
-                    setInviteGuestEmail("");
-                    setInviteGuestPhone("");
-                    setInviteTicketCount(1);
+                    resetInviteForm();
                   }}
                   className="rounded-sm border-border text-foreground hover:bg-card/70 w-full sm:w-auto"
                 >
