@@ -25,6 +25,11 @@ export default function Header() {
     showAgencyInNavigation,
   } = useNavigationSettings();
 
+  const isNavActive = (path: string) => {
+    if (path === "/") return pathname === "/";
+    return pathname === path || pathname.startsWith(`${path}/`);
+  };
+
   const navItems: NavItem[] = [
     { nameKey: "header.nav.home", path: "/" },
     { nameKey: "header.nav.events", path: "/events" },
@@ -50,10 +55,10 @@ export default function Header() {
             <Link
               key={item.path}
               href={item.path}
-              className={`text-xs tracking-[0.2em] transition-colors hover:text-foreground/70 uppercase ${
-                pathname === item.path
-                  ? "border border-foreground px-3 py-1.5 text-foreground rounded-md"
-                  : "text-foreground"
+              className={`inline-flex items-center rounded-md border py-1.5 text-xs tracking-[0.2em] uppercase transition-colors hover:text-foreground/70 ${
+                isNavActive(item.path)
+                  ? "border-foreground px-3 text-foreground"
+                  : "border-transparent text-foreground"
               }`}
             >
               {t(currentLanguage, item.nameKey)}
@@ -95,7 +100,7 @@ export default function Header() {
                 href={item.path}
                 onClick={() => setMobileMenuOpen(false)}
                 className={`text-sm tracking-widest py-3.5 uppercase border-b border-border/50 min-h-11 flex items-center ${
-                  pathname === item.path ? "font-bold" : ""
+                  isNavActive(item.path) ? "font-bold" : ""
                 }`}
               >
                 {t(currentLanguage, item.nameKey)}

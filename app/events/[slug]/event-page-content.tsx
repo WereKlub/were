@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarDays, Clock, MapPin, Users, Check } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, CalendarDays, Clock, MapPin, Users, Check } from "lucide-react";
 import Header from "@/components/landing/header";
 import Footer from "@/components/landing/footer";
 import { Separator } from "@/components/ui/separator";
@@ -477,13 +478,18 @@ export default function EventPageContent({ event }: EventPageContentProps) {
       <PageIntro
         title={event.title}
         subtitle={event.subtitle}
-        backHref="/events"
-        backLabel={t(currentLanguage, "eventsPage.backToEvents")}
         bodyClassName="max-w-2xl md:max-w-3xl"
       />
 
       <PageContentBelowIntro>
         <AppPageContainer className="pb-20 pt-10 md:pt-12">
+          <Link
+            href="/events"
+            className="mb-8 inline-flex items-center gap-2 text-xs tracking-[0.2em] uppercase text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t(currentLanguage, "eventsPage.backToEvents")}
+          </Link>
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-5 lg:gap-12">
             <div className="relative w-full overflow-hidden rounded-md border border-border/50 bg-muted shadow-lg lg:col-span-2 lg:h-[min(38rem,calc(100svh-8rem))]">
               {/* Plain img so the flyer keeps its own proportions on mobile. A fixed tall frame with object-cover was cropping square and portrait flyers on the sides. */}
