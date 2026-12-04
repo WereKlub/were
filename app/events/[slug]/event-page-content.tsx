@@ -393,7 +393,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                     {cleanOfferName(item.name)}
                   </h4>
                   {onSaleNow ? (
-                    <span className="inline-flex items-center rounded-full border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-green-700 dark:text-green-400">
+                    <span className="inline-flex items-center rounded-md border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-green-700 dark:text-green-400">
                       {t(currentLanguage, "eventSlugPage.tickets.onSaleNow")}
                     </span>
                   ) : null}
@@ -587,8 +587,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                     <div className="mt-2 space-y-6">
                       {offerGroups.map((group) => (
                         <div key={group.kind} className="space-y-3">
-                          {group.kind === "bundles" ||
-                          offerGroups.length > 1 ? (
+                          {group.kind === "bundles" ? (
                             <p className="text-xs tracking-[0.25em] uppercase text-muted-foreground">
                               {group.kind === "bundles"
                                 ? t(

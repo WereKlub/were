@@ -465,7 +465,7 @@ export default function CartModal() {
                   onClick={(e) => e.stopPropagation()} // Prevent event bubbling to cart button
                 >
                   <div
-                    className="flex flex-col py-4 px-2 md:px-4 w-full min-h-0 bg-card text-card-foreground backdrop-blur-xl rounded-t-xl md:rounded-md shadow-2xl border border-border md:border-border h-[min(96dvh,100%)] md:h-full md:max-h-none dark:bg-[#1a1a1a]"
+                    className="flex flex-col py-4 px-2 md:px-4 w-full min-h-0 bg-card text-card-foreground backdrop-blur-xl rounded-t-md md:rounded-md shadow-2xl border border-border md:border-border h-[min(96dvh,100%)] md:h-full md:max-h-none dark:bg-[#1a1a1a]"
                     style={
                       mobileSheetFrame?.keyboardOpen
                         ? { height: "100%", maxHeight: "100%" }

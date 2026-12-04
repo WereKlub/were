@@ -11,7 +11,6 @@ import React, {
   useTransition,
 } from "react";
 import { SanityProduct } from "../types";
-import { getShippingSettings } from "@/lib/sanity/queries";
 import { trackAddToCart } from "@/components/ui/FacebookPixel";
 
 // Cart types
@@ -224,21 +223,18 @@ function cartReducer(
   }
 }
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+  initialShippingCost = 0,
+}: {
+  children: React.ReactNode;
+  initialShippingCost?: number;
+}) {
   const [cart, setCart] = useState<Cart | undefined>(undefined);
-  const [shippingSettings, setShippingSettings] = useState({
-    defaultShippingCost: 0,
+  const [shippingSettings] = useState({
+    defaultShippingCost: initialShippingCost,
   });
   const [isPending, startTransition] = useTransition();
-
-  // Fetch shipping settings from Sanity on mount
-  useEffect(() => {
-    const fetchShipping = async () => {
-      const settings = await getShippingSettings();
-      setShippingSettings(settings);
-    };
-    fetchShipping();
-  }, []);
 
   const [optimisticCart, updateOptimisticCart] = useOptimistic<
     Cart | undefined,

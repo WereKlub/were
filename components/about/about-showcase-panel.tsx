@@ -74,7 +74,7 @@ export function AboutShowcasePanel({
             </h2>
           ) : null}
 
-          <div className="rounded-2xl border-2 border-current/80 bg-current/5 px-5 py-5 md:px-6 md:py-6">
+          <div className="rounded-md border-2 border-current/80 bg-current/5 px-5 py-5 md:px-6 md:py-6">
             <div className="space-y-4">
               {team.map((member, index) => (
                 <div

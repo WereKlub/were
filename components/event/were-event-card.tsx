@@ -187,7 +187,7 @@ export function WereEventCard({
           {cta?.show ? (
             <Link
               href={href}
-              className="inline-flex items-center justify-center rounded-full border px-6 py-2.5 text-xs md:text-sm font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex items-center justify-center rounded-md border px-6 py-2.5 text-xs md:text-sm font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               style={{
                 borderColor: event.textColor,
                 color: event.textColor,

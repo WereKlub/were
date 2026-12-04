@@ -171,13 +171,7 @@ function useSanityOffers(eventId: string) {
         const res = await fetch("/api/sanity-proxy", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            query: `*[_type == "event" && _id == $id][0]{
-              "tickets": ticketTypes[]{_key, name, price, stock, active, salesStart, salesEnd},
-              "bundles": bundles[]{_key, name, price, stock, active, salesStart, salesEnd, ticketsIncluded}
-            }`,
-            params: { id: eventId },
-          }),
+          body: JSON.stringify({ eventId }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as {
