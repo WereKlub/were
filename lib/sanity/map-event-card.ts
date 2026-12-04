@@ -106,15 +106,41 @@ function cheapestBundleOnSaleNow(
   };
 }
 
-function hasTicketOnSaleNow(
+function doorPriceAmount(
+  cardPricing: SanityEventCardSource["cardPricing"],
+): number | undefined {
+  if (cardPricing?.surPlaceAmount != null) return cardPricing.surPlaceAmount;
+  const custom = cardPricing?.surPlaceLabel?.trim();
+  if (!custom) return undefined;
+  const match = custom.replace(/\s/g, "").match(/\d+/);
+  if (!match) return undefined;
+  const amount = Number(match[0]);
+  return Number.isFinite(amount) ? amount : undefined;
+}
+
+/**
+ * Single tickets on sale right now that are presales, not the door price.
+ * Sorted cheapest first. An explicit cardPricing.preventeAmount is handled by the caller.
+ */
+function presaleTiersOnSaleNow(
   raw: SanityEventCardSource["ticketTypes"],
-): boolean {
-  return (
-    Array.isArray(raw) &&
-    raw.some(
-      (t) => t.active !== false && t.price != null && isWithinSalesWindow(t),
-    )
-  );
+  doorAmount: number | undefined,
+): { name?: string; price: number }[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const seen = new Set<string>();
+  const tiers: { name?: string; price: number }[] = [];
+  for (const ticket of raw) {
+    if (ticket.active === false || ticket.price == null) continue;
+    if (!isWithinSalesWindow(ticket)) continue;
+    if (doorAmount != null && ticket.price === doorAmount) continue;
+    const name = ticket.name?.trim() || undefined;
+    const key = `${name ?? ""}|${ticket.price}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tiers.push({ name, price: ticket.price });
+  }
+  tiers.sort((a, b) => a.price - b.price);
+  return tiers;
 }
 
 function pickPrices(raw: SanityEventCardSource): WereEventCard["prices"] {
@@ -123,17 +149,25 @@ function pickPrices(raw: SanityEventCardSource): WereEventCard["prices"] {
 
   const cheapest = cheapestTicketPrice(ticketTypes);
   const highest = highestTicketPrice(ticketTypes);
+  const doorAmount = doorPriceAmount(cardPricing);
+  const presaleTiers =
+    cardPricing?.preventeAmount == null
+      ? presaleTiersOnSaleNow(ticketTypes, doorAmount)
+      : [];
 
-  // When no ticket is on sale right now but a bundle is (e.g. between Early bird and Regular),
-  // advertise the bundle with its name instead of a ticket that cannot be bought yet.
+  // When no presale ticket is on sale right now but a bundle is, advertise the bundle.
+  // This also covers the case where the only single ticket on sale is the door price.
   // An explicit cardPricing.preventeAmount set in Sanity always wins.
-  const bundleNow =
-    cardPricing?.preventeAmount == null && !hasTicketOnSaleNow(ticketTypes)
+  const bundle =
+    cardPricing?.preventeAmount == null && presaleTiers.length === 0
       ? cheapestBundleOnSaleNow(raw.bundles)
       : undefined;
 
   const preventeAmount =
-    cardPricing?.preventeAmount ?? bundleNow?.price ?? cheapest;
+    cardPricing?.preventeAmount ??
+    presaleTiers[0]?.price ??
+    bundle?.price ??
+    cheapest;
 
   const surplaceFallback =
     hasExplicitSurPlace(cardPricing) || highest == null || highest === cheapest
@@ -146,9 +180,16 @@ function pickPrices(raw: SanityEventCardSource): WereEventCard["prices"] {
 
   return {
     prevente: preventeAmount != null ? formatPriceXof(preventeAmount) : "—",
+    preventeTiers:
+      presaleTiers.length > 1
+        ? presaleTiers.map((tier) => ({
+            name: tier.name,
+            amount: formatPriceXof(tier.price),
+          }))
+        : undefined,
     surplace: surplaceDisplay,
-    preventeBundle: bundleNow?.name
-      ? { name: bundleNow.name, ticketsIncluded: bundleNow.ticketsIncluded }
+    preventeBundle: bundle?.name
+      ? { name: bundle.name, ticketsIncluded: bundle.ticketsIncluded }
       : undefined,
   };
 }
