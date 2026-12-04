@@ -275,14 +275,13 @@ function ProductDetail({ product }: ProductDetailContentProps) {
     <>
       <PageIntro
         title={productName}
-        compact
         backHref="/boutique"
         backLabel={t(currentLanguage, "merchPage.productDetail.backToMerch")}
         bodyClassName="max-w-2xl md:max-w-3xl"
       />
 
-      <PageContentBelowIntro className="border-t-0">
-        <AppPageContainer className="pb-16 pt-2 md:pb-20 md:pt-4">
+      <PageContentBelowIntro>
+        <AppPageContainer className="pb-16 pt-10 md:pb-20 md:pt-12">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
             <motion.div
               className="flex h-full flex-col space-y-4"

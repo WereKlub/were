@@ -16,6 +16,8 @@ export interface WereEventCard {
   features?: string[];
   prices?: {
     prevente: string;
+    /** Every single-ticket presale on sale now, cheapest first, when there is more than one. */
+    preventeTiers?: { name?: string; amount: string }[];
     /** Full sur-place line (may include "+ N conso"); currency not appended in UI */
     surplace?: string;
     /** Set when the presale price shown is a bundle (no single ticket on sale right now). */
@@ -156,12 +158,33 @@ export function WereEventCard({
                 <p className="text-xs tracking-[0.25em] uppercase opacity-70">
                   {labels.presale}
                 </p>
-                <p>
-                  <span className="text-lg md:text-xl font-bold">
-                    {event.prices.prevente}
-                  </span>{" "}
-                  F
-                </p>
+                {event.prices.preventeTiers &&
+                event.prices.preventeTiers.length > 1 ? (
+                  <div className="mt-1 space-y-2">
+                    {event.prices.preventeTiers.map((tier) => (
+                      <div key={`${tier.name ?? ""}-${tier.amount}`}>
+                        {tier.name ? (
+                          <p className="text-[10px] tracking-[0.2em] uppercase opacity-70">
+                            {tier.name}
+                          </p>
+                        ) : null}
+                        <p>
+                          <span className="text-lg md:text-xl font-bold">
+                            {tier.amount}
+                          </span>{" "}
+                          F
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p>
+                    <span className="text-lg md:text-xl font-bold">
+                      {event.prices.prevente}
+                    </span>{" "}
+                    F
+                  </p>
+                )}
                 {event.prices.preventeBundle ? (
                   <p className="mt-1 text-xs uppercase tracking-wide opacity-80">
                     {labels.bundleNote(
@@ -187,7 +210,7 @@ export function WereEventCard({
           {cta?.show ? (
             <Link
               href={href}
-              className="inline-flex items-center justify-center rounded-full border px-6 py-2.5 text-xs md:text-sm font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex items-center justify-center rounded-md border px-6 py-2.5 text-xs md:text-sm font-semibold tracking-[0.2em] uppercase transition-opacity hover:opacity-80 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               style={{
                 borderColor: event.textColor,
                 color: event.textColor,

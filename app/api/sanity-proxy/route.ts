@@ -1,29 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { clientNoCdn } from "@/lib/sanity/client";
+import { client } from "@/lib/sanity/client";
 
 export const runtime = "nodejs";
 
-/** Server-side Groq runner for browser callers (cart, etc.). Avoids long-query GET URL limits and uses the configured Sanity client. */
+const EVENT_STOCK_QUERY = `*[_type == "event" && _id == $id][0]{
+  "tickets": ticketTypes[]{_key, name, price, stock, active, salesStart, salesEnd},
+  "bundles": bundles[]{_key, name, price, stock, active, salesStart, salesEnd, ticketsIncluded}
+}`;
+
+/** Read-only stock lookup for admin insights. Does not run caller-supplied GROQ. */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const query = typeof body?.query === "string" ? body.query : null;
-    const params =
-      body?.params !== undefined &&
-      body.params !== null &&
-      typeof body.params === "object" &&
-      !Array.isArray(body.params)
-        ? (body.params as Record<string, unknown>)
-        : {};
+    const eventId =
+      typeof body?.eventId === "string"
+        ? body.eventId
+        : typeof body?.params?.id === "string"
+          ? body.params.id
+          : null;
 
-    if (!query) {
+    if (!eventId) {
       return NextResponse.json(
-        { error: "Body must include { query: string }" },
+        { error: "Body must include { eventId: string }" },
         { status: 400 },
       );
     }
 
-    const result = await clientNoCdn.fetch(query, params);
+    const result = await client.fetch(
+      EVENT_STOCK_QUERY,
+      { id: eventId },
+      { next: { revalidate: 60, tags: ["events"] } },
+    );
     return NextResponse.json({ result });
   } catch (error) {
     const message =

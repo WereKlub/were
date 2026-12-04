@@ -393,7 +393,7 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                     {cleanOfferName(item.name)}
                   </h4>
                   {onSaleNow ? (
-                    <span className="inline-flex items-center rounded-full border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-green-700 dark:text-green-400">
+                    <span className="inline-flex items-center rounded-md border border-green-600/40 bg-green-600/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-green-700 dark:text-green-400">
                       {t(currentLanguage, "eventSlugPage.tickets.onSaleNow")}
                     </span>
                   ) : null}
@@ -477,14 +477,13 @@ export default function EventPageContent({ event }: EventPageContentProps) {
       <PageIntro
         title={event.title}
         subtitle={event.subtitle}
-        compact
         backHref="/events"
         backLabel={t(currentLanguage, "eventsPage.backToEvents")}
         bodyClassName="max-w-2xl md:max-w-3xl"
       />
 
-      <PageContentBelowIntro className="border-t-0">
-        <AppPageContainer className="pb-20 pt-2 md:pt-4">
+      <PageContentBelowIntro>
+        <AppPageContainer className="pb-20 pt-10 md:pt-12">
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-5 lg:gap-12">
             <div className="relative w-full overflow-hidden rounded-md border border-border/50 bg-muted shadow-lg lg:col-span-2 lg:h-[min(38rem,calc(100svh-8rem))]">
               {/* Plain img so the flyer keeps its own proportions on mobile. A fixed tall frame with object-cover was cropping square and portrait flyers on the sides. */}
@@ -587,18 +586,9 @@ export default function EventPageContent({ event }: EventPageContentProps) {
                     <div className="mt-2 space-y-6">
                       {offerGroups.map((group) => (
                         <div key={group.kind} className="space-y-3">
-                          {group.kind === "bundles" ||
-                          offerGroups.length > 1 ? (
+                          {group.kind === "bundles" ? (
                             <p className="text-xs tracking-[0.25em] uppercase text-muted-foreground">
-                              {group.kind === "bundles"
-                                ? t(
-                                    currentLanguage,
-                                    "eventSlugPage.bundles.title",
-                                  )
-                                : t(
-                                    currentLanguage,
-                                    "eventSlugPage.tickets.ticketTypesTitle",
-                                  )}
+                              {t(currentLanguage, "eventSlugPage.bundles.title")}
                             </p>
                           ) : null}
                           {group.items.map((item) => renderOfferCard(item))}

@@ -27,7 +27,7 @@ const panelProseClass =
 
 /** Light surface so partner logos (usually dark) read well on any panel color. */
 const partnerLogosBoxClass =
-  "rounded-2xl border border-[#1a1a1a]/10 bg-[#faf8f5] px-5 py-6 shadow-[0_2px_12px_rgba(26,26,26,0.06)] md:px-8 md:py-8 text-[#1a1a1a]";
+  "rounded-md border border-[#1a1a1a]/10 bg-[#faf8f5] px-5 py-6 shadow-[0_2px_12px_rgba(26,26,26,0.06)] md:px-8 md:py-8 text-[#1a1a1a]";
 
 export function AgencyShowcasePanel({
   introLabel,

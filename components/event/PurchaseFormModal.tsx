@@ -490,7 +490,7 @@ export default function PurchaseFormModal({
               onClick={(e) => e.stopPropagation()}
             >
               <div
-                className="flex flex-col w-full min-h-0 bg-card text-card-foreground backdrop-blur-xl rounded-t-xl md:rounded-md shadow-2xl border border-border p-4 md:h-full md:min-h-0 h-[min(96dvh,100%)] dark:bg-[#1a1a1a]"
+                className="flex flex-col w-full min-h-0 bg-card text-card-foreground backdrop-blur-xl rounded-t-md md:rounded-md shadow-2xl border border-border p-4 md:h-full md:min-h-0 h-[min(96dvh,100%)] dark:bg-[#1a1a1a]"
                 style={
                   mobileSheetFrame?.keyboardOpen
                     ? { height: "100%", maxHeight: "100%" }

@@ -12,6 +12,7 @@ import { FacebookPixel } from "@/components/ui/FacebookPixel";
 import {
   getNavigationSettings,
   getHomepageThemeSettings,
+  getShippingSettings,
 } from "@/lib/sanity/queries";
 import { ButtonThemeProvider } from "@/lib/contexts/ThemeContext";
 import { getServerLocale } from "@/lib/i18n/server-locale";
@@ -25,9 +26,6 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
 });
-
-// Ensure root layout always fetches fresh nav settings (no static cache)
-export const dynamic = "force-dynamic";
 
 export const metadata = rootMetadata;
 
@@ -43,11 +41,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [navSettings, themeSettings, locale] = await Promise.all([
-    getNavigationSettings(),
-    getHomepageThemeSettings(),
-    getServerLocale(),
-  ]);
+  const [navSettings, themeSettings, shippingSettings, locale] =
+    await Promise.all([
+      getNavigationSettings(),
+      getHomepageThemeSettings(),
+      getShippingSettings(),
+      getServerLocale(),
+    ]);
   return (
     <html
       lang={locale}
@@ -69,7 +69,9 @@ export default async function RootLayout({
               }
             >
               <TranslationProvider initialLanguage={locale}>
-                <CartProvider>
+                <CartProvider
+                  initialShippingCost={shippingSettings.defaultShippingCost}
+                >
                   <main className="grow">{children}</main>
                 </CartProvider>
               </TranslationProvider>

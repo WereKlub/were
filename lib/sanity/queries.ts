@@ -1,4 +1,5 @@
-import { client, clientNoCdn } from "./client";
+import { cache } from "react";
+import { client } from "./client";
 
 // Events
 export async function getLatestEvents(limit = 3) {
@@ -39,10 +40,10 @@ export const getAllEvents = async (): Promise<Event[]> => {
     "flyer": flyer.asset->{url},
     ticketsAvailable
   }`;
-  return await client.fetch(query);
+  return await client.fetch(query, {}, getCacheConfig(["events"]));
 };
 
-export async function getEventBySlug(slug: string, locale: string) {
+export const getEventBySlug = cache(async (slug: string, locale: string) => {
   const event = await client.fetch(
     `
     *[_type == "event" && slug.current == $slug][0] {
@@ -120,12 +121,12 @@ export async function getEventBySlug(slug: string, locale: string) {
   );
 
   return event;
-}
+});
 
 // Helper function to get cache configuration based on environment
 const getCacheConfig = (tags: string[]) => ({
   next: {
-    revalidate: 0, // Disable ISR caching for now to avoid issues
+    revalidate: 3600, // One hour. Sanity webhooks call /api/revalidate to refresh sooner.
     tags,
   },
 });
@@ -343,18 +344,37 @@ export interface ShippingSettings {
   defaultShippingCost: number;
 }
 
-export const getShippingSettings = async (): Promise<ShippingSettings> => {
-  try {
-    // Use most recently updated homepage (same pattern as getNavigationSettings)
-    const query = `*[_type == "homepage"] | order(_updatedAt desc) [0] {
-      defaultShippingCost
-    }`;
+type HomepageChromeSettings = {
+  defaultShippingCost?: number;
+  showBlogInNavigation?: boolean;
+  showBoutiqueInNavigation?: boolean;
+  showAboutInNavigation?: boolean;
+  showAgencyInNavigation?: boolean;
+  primaryButtonColor?: string;
+};
 
-    const result = await client.fetch<{ defaultShippingCost?: number }>(
+/** One cached CDN read for the settings the root layout needs on every page. */
+const getHomepageChromeSettings = cache(
+  async (): Promise<HomepageChromeSettings | null> => {
+    const query = `*[_type == "homepage"] | order(_updatedAt desc) [0] {
+      defaultShippingCost,
+      showBlogInNavigation,
+      showBoutiqueInNavigation,
+      showAboutInNavigation,
+      showAgencyInNavigation,
+      primaryButtonColor
+    }`;
+    return client.fetch<HomepageChromeSettings | null>(
       query,
       {},
-      getCacheConfig(["homepage", "settings"]),
+      getCacheConfig(["homepage", "settings", "navigation"]),
     );
+  },
+);
+
+export const getShippingSettings = async (): Promise<ShippingSettings> => {
+  try {
+    const result = await getHomepageChromeSettings();
     return {
       defaultShippingCost: result?.defaultShippingCost ?? 0,
     };
@@ -376,17 +396,7 @@ export interface NavigationSettings {
 
 export const getNavigationSettings = async (): Promise<NavigationSettings> => {
   try {
-    const homeQuery = `*[_type == "homepage"] | order(_updatedAt desc) [0] {
-      showBlogInNavigation,
-      showBoutiqueInNavigation,
-      showAboutInNavigation,
-      showAgencyInNavigation,
-    }`;
-    const result = await clientNoCdn.fetch<NavigationSettings>(
-      homeQuery,
-      {},
-      getCacheConfig(["homepage", "navigation"]),
-    );
+    const result = await getHomepageChromeSettings();
     const showBlog =
       result?.showBlogInNavigation === undefined
         ? true
@@ -420,14 +430,7 @@ export interface HomepageThemeSettings {
 export const getHomepageThemeSettings =
   async (): Promise<HomepageThemeSettings> => {
     try {
-      const query = `*[_type == "homepage"][0] {
-        primaryButtonColor,
-      }`;
-      const result = await client.fetch<{ primaryButtonColor?: string }>(
-        query,
-        {},
-        getCacheConfig(["homepage", "settings"]),
-      );
+      const result = await getHomepageChromeSettings();
       return {
         primaryButtonColor: result?.primaryButtonColor ?? "teal",
       };
@@ -593,7 +596,7 @@ export const getEventsForScroller = async (
     // Add other fields if ImageScroller is adapted to show them
   }`;
   // Use the specific interface in the fetch call as well for better type safety
-  return await client.fetch<EventScrollerData[]>(query, { limit });
+  return await client.fetch<EventScrollerData[]>(query, { limit }, getCacheConfig(["events"]));
 };
 
 // ================================= Homepage Promo Event ================================

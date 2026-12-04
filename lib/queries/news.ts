@@ -47,7 +47,7 @@ export async function getAllNewsPosts(): Promise<NewsPost[]> {
     const result = await client.fetch(
       query,
       {},
-      { next: { tags: newsCacheTags() } },
+      { next: { revalidate: 3600, tags: newsCacheTags() } },
     );
     return result || [];
   } catch (error) {
@@ -64,7 +64,7 @@ export async function getNewsPostBySlug(
     const result = await client.fetch(
       query,
       { slug },
-      { next: { tags: newsCacheTags(slug) } },
+      { next: { revalidate: 3600, tags: newsCacheTags(slug) } },
     );
     return result || null;
   } catch (error) {
@@ -76,7 +76,7 @@ export async function getNewsPostBySlug(
 export async function getFeaturedNewsPosts(limit = 3): Promise<NewsPost[]> {
   try {
     const query = `*[_type == "news"] | order(publishedAt desc)[0...${limit}] { ${newsListFields} }`;
-    const result = await client.fetch(query);
+    const result = await client.fetch(query, {}, { next: { revalidate: 3600, tags: ["news"] } });
     return result || [];
   } catch (error) {
     console.error("Error in getFeaturedNewsPosts:", error);
@@ -96,7 +96,7 @@ export async function getAllNewsAuthors(): Promise<NewsAuthor[]> {
       },
       bio
     }`;
-    const result = await client.fetch(query);
+    const result = await client.fetch(query, {}, { next: { revalidate: 3600, tags: ["news"] } });
     return result || [];
   } catch (error) {
     console.error("Error in getAllNewsAuthors:", error);
