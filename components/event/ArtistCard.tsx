@@ -33,7 +33,7 @@ export default function ArtistCard({
   return (
     <div className="flex w-full overflow-hidden rounded-md border border-border bg-card text-card-foreground">
       {artist.image ? (
-        <div className="relative min-h-28 w-28 shrink-0 self-stretch sm:min-h-36 sm:w-36">
+        <div className="relative w-32 min-h-40 shrink-0 self-stretch sm:w-48 sm:min-h-48">
           <Image
             src={artist.image}
             alt={t(currentLanguage, "artistCard.imageAlt", {
@@ -41,12 +41,12 @@ export default function ArtistCard({
             })}
             fill
             className="object-cover"
-            sizes="144px"
+            sizes="192px"
           />
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col justify-center px-3 py-3 sm:px-4">
+      <div className="flex min-w-0 flex-1 flex-col justify-center p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h4 className="w-full text-base font-semibold leading-snug text-foreground sm:w-auto">
             {artist.name}
@@ -78,7 +78,7 @@ export default function ArtistCard({
         </div>
 
         {bioText ? (
-          <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-3">
+          <p className="mt-1 line-clamp-4 text-sm leading-5 text-muted-foreground sm:line-clamp-5">
             {bioText}
           </p>
         ) : (
