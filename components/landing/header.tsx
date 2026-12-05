@@ -55,10 +55,10 @@ export default function Header() {
             <Link
               key={item.path}
               href={item.path}
-              className={`inline-flex items-center rounded-md border py-1.5 text-xs tracking-[0.2em] uppercase transition-colors hover:text-foreground/70 ${
+              className={`inline-flex items-center text-xs tracking-[0.2em] uppercase transition-colors ${
                 isNavActive(item.path)
-                  ? "border-foreground px-3 text-foreground"
-                  : "border-transparent text-foreground"
+                  ? "text-foreground underline underline-offset-8 decoration-1"
+                  : "text-foreground/60 hover:text-foreground"
               }`}
             >
               {t(currentLanguage, item.nameKey)}

@@ -20,7 +20,7 @@ export function PageIntro({
   return (
     <div
       className={cn(
-        "w-full min-h-[253px] py-16 md:min-h-[300px] md:py-20",
+        "w-full py-16 md:py-20",
         compact && "py-8 md:py-10",
         className,
       )}
@@ -30,7 +30,7 @@ export function PageIntro({
           <h1
             className={cn(
               "font-display text-4xl font-black uppercase tracking-tight text-balance md:text-5xl",
-              compact ? "mb-3" : "mb-8",
+              subtitle ? (compact ? "mb-3" : "mb-8") : undefined,
             )}
           >
             {title}
